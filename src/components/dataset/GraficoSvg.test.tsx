@@ -66,7 +66,8 @@ describe('GraficoSvg', () => {
     const html = render()
     expect(html).not.toContain('@font-face')
     expect(html).not.toContain('data-legenda')
-    expect(html).not.toContain(COLORI_GRAFICO.foglio)
+    // Il fondo è il solo <rect> del disegno (il colore non basta: sul bianco è lo stesso dell'alone dei marcatori).
+    expect(html).not.toContain('<rect')
   })
   it('per l\'immagine: fondo foglio, titolo, legenda con marcatore e nome di ogni serie', () => {
     const html = render({ perImmagine: true, larghezza: 640, altezza: 360 })

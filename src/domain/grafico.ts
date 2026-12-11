@@ -11,32 +11,32 @@ import type { Nota } from './tipi'
  */
 
 /**
- * La tavolozza dei dati (DESIGN.md, "Colori dei dati"): otto colori in ordine fisso, validati su carta con lo script
- * della skill dataviz. Il posto è l'indice del trattamento nell'ordine della configurazione, non nel filtro. Niente
- * verde (è solo "salvato") e niente blu dell'inchiostro (è selezione e focus). Solo dentro i grafici.
+ * La tavolozza dei dati (DESIGN.md, "Colori dei dati"): otto colori in ordine fisso, tutti almeno 3:1 sul bianco
+ * (src/tema.test.ts). Il posto è l'indice del trattamento nell'ordine della configurazione, non nel filtro. Niente
+ * verde (è azione e "salvato"). Solo dentro i grafici.
  */
 export const COLORI_SERIE = [
-  '#2fc3d6', // 1 petrolio
-  '#ff8a4c', // 2 arancio
-  '#a58bff', // 3 viola
-  '#e8b53a', // 4 ocra
-  '#f06ba8', // 5 magenta
-  '#5bb8f0', // 6 azzurro
-  '#ff6b6b', // 7 rosso
-  '#c9a4ff', // 8 lilla
+  '#0e7490', // 1 petrolio
+  '#c2410c', // 2 arancio
+  '#6d28d9', // 3 viola
+  '#a16207', // 4 ocra
+  '#be185d', // 5 magenta
+  '#2563eb', // 6 blu
+  '#b91c1c', // 7 rosso
+  '#86198f', // 8 prugna
 ] as const
 
 /**
  * Gli equivalenti esadecimali dei token che servono dentro il grafico: un SVG trasformato in immagine non legge le
- * variabili CSS, quindi i colori vanno scritti nel disegno. Convertiti da oklch (src/index.css).
+ * variabili CSS, quindi i colori vanno scritti nel disegno (src/index.css).
  */
 export const COLORI_GRAFICO = {
-  carta: '#0f2523', // --carta
-  foglio: '#17352f', // --foglio, fondo dell'immagine
-  grafite: '#f2f7f5', // --grafite
-  grafiteTenue: '#a9bfb8', // --grafite-tenue: testi di assi e legenda, e le serie dal nono trattamento
-  riga: '#27463f', // --riga: griglia orizzontale
-  rigaForte: '#3d5d56', // --riga-forte: asse X, cursore e segni delle note
+  carta: '#ffffff', // --carta
+  foglio: '#ffffff', // --foglio, fondo dell'immagine
+  grafite: '#17211e', // --grafite
+  grafiteTenue: '#52615c', // --grafite-tenue: testi di assi e legenda, e le serie dal nono trattamento
+  riga: '#e6e9ea', // --riga: griglia orizzontale
+  rigaForte: '#c9d1ce', // --riga-forte: asse X, cursore e segni delle note
 } as const
 
 /** Il carattere dei numeri e delle etichette (src/index.css, `--font-mono`). */
