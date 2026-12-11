@@ -10,7 +10,8 @@ const nonInviate = (n: number) => `${n} ${n === 1 ? 'non inviata' : 'non inviate
  * Nella barra in alto, a destra del titolo: quante misure salvate su questo telefono non sono ancora arrivate al server
  * ("3 misure da inviare", in grafite: mai verde, non sono salvate sul server). Se il server ne ha rifiutata qualcuna lo
  * dice prima, in tono errore ("1 non inviata"). Il tocco apre il pannello della coda. Senza voci non c'è.
- * Su un telefono stretto si vede "3 da inviare", per lasciare spazio al titolo; il nome intero resta nell'etichetta.
+ * Su un telefono stretto si vede solo il numero accanto all'icona (rossa per le rifiutate), per lasciare posto al titolo;
+ * il nome intero resta nell'etichetta.
  */
 export function IndicatoreCoda() {
   const voci = useVociCoda()
@@ -34,13 +35,16 @@ export function IndicatoreCoda() {
           {rifiutate > 0
             ? <CloudAlert aria-hidden className="size-5 shrink-0 text-errore" />
             : <CloudUpload aria-hidden className="size-5 shrink-0 text-grafite-tenue" />}
-          {/* Il nome intero è nell'etichetta; qui il testo che si vede, più corto su un telefono stretto. */}
+          {/* Il nome intero è nell'etichetta; su un telefono stretto qui resta solo il numero. */}
           {rifiutate > 0 ? (
-            <span className="text-errore">{nonInviate(rifiutate)}</span>
+            <span className="text-errore">
+              <span className="font-mono tabular-nums">{rifiutate}</span>
+              <span className="max-[400px]:hidden">{' '}{rifiutate === 1 ? 'non inviata' : 'non inviate'}</span>
+            </span>
           ) : (
             <span>
-              <span className="font-mono tabular-nums">{daInviare}</span>{' '}
-              <span className="max-[400px]:hidden">{misure(daInviare)}{' '}</span>da inviare
+              <span className="font-mono tabular-nums">{daInviare}</span>
+              <span className="max-[400px]:hidden">{' '}{misure(daInviare)} da inviare</span>
             </span>
           )}
         </button>

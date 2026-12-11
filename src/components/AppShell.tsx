@@ -136,7 +136,7 @@ export function AppShell({ titolo, indietro, onUscita, azioni, children }: AppSh
             </Link>
           )}
           {/* Due righe al massimo: con la casa e la coda in testata un nome lungo si legge ancora. */}
-          <h1 className={cn('line-clamp-2 min-w-0 flex-1 break-words text-grafite', titolo.length > TITOLO_LUNGO ? 'text-title leading-tight' : 'text-headline', !indietro && 'pl-2')}>{titolo}</h1>
+          <h1 className={cn('line-clamp-2 min-w-0 flex-1 break-words text-grafite', titolo.length > TITOLO_LUNGO ? 'text-title leading-tight' : 'text-headline leading-[1.1]', !indietro && 'pl-2')}>{titolo}</h1>
           <IndicatoreCoda />
           {azioni}
           {casa && (

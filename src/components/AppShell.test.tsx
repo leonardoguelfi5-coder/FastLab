@@ -167,7 +167,8 @@ describe('AppShell', () => {
 
   it('un titolo corto resta grande', () => {
     mostra(<AppShell titolo="Campo"><p>Corpo</p></AppShell>)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-headline')
+    // Anche un titolo corto può andare a capo in una testata piena: due righe devono stare nei 56px.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-headline', 'leading-[1.1]')
   })
 
   describe('il tasto casa', () => {
