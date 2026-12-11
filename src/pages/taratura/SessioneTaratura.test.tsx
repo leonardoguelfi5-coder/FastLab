@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -66,7 +66,18 @@ function apri(prepara?: (client: QueryClient) => void) {
   return userEvent.setup({ delay: null })
 }
 
-const pronta = () => screen.findByRole('heading', { level: 2, name: 'Pesate' })
+/** Apre la tendina (se è chiusa) e dà il suo tasto. */
+const apriTendina = (nome: string) => {
+  const tasto = screen.getByRole('button', { name: new RegExp(`^${nome}`) })
+  if (tasto.getAttribute('aria-expanded') === 'false') fireEvent.click(tasto)
+  return tasto
+}
+/** La pagina caricata, con «Pesate» e «Calcolatore» aperti (il calcolatore c'è solo con dei vasi). */
+const pronta = async () => {
+  await screen.findByRole('button', { name: /^Pesate/ })
+  apriTendina('Pesate')
+  if (screen.queryByRole('button', { name: /^Calcolatore/ })) apriTendina('Calcolatore')
+}
 const risultato = () => within(screen.getByRole('region', { name: 'Risultato del calcolatore' }))
 
 beforeEach(() => {
@@ -87,6 +98,22 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('SessioneTaratura', () => {
+  it('calcolatore e pesate partono chiusi', async () => {
+    apri()
+    expect(await screen.findByRole('button', { name: /^Pesate/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /^Calcolatore/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('article', { name: 'V1' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Risultato del calcolatore' })).not.toBeInTheDocument()
+  })
+
+  it('"Pesa tutti i vasi" è a vista in cima', async () => {
+    apri()
+    await screen.findByRole('button', { name: /^Pesate/ })
+    const giro = screen.getByRole('group', { name: 'Pesa tutti i vasi' })
+    const curve = screen.getByRole('heading', { level: 2, name: 'Curve di ritenzione' })
+    expect(giro.compareDocumentPosition(curve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('l\'intestazione ha titolo, data · sensore · unità e la nota', async () => {
     apri()
     await pronta()
@@ -106,7 +133,7 @@ describe('SessioneTaratura', () => {
     await pronta()
     expect(screen.getByRole('img', { name: /Curve di ritenzione/ })).toBeInTheDocument()
     expect(screen.getByText(/%CC = .* · TDR/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Pesate' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Pesate/ })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('article', { name: 'V1' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Calcolatore' })).toBeInTheDocument()
     expect(screen.queryByText('Pesi a % CC fisse')).not.toBeInTheDocument()

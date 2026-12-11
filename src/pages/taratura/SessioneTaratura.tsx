@@ -10,6 +10,7 @@ import { AppShell } from '@/components/AppShell'
 import { RigaStato } from '@/components/Caricamento'
 import { Conferma } from '@/components/Conferma'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
+import { Espandibile } from '@/components/Espandibile'
 import { GraficoCurve } from '@/components/pesatura/GraficoCurve'
 import { NotaSessione } from '@/components/pesatura/NotaSessione'
 import { scaricaGraficoPng, scaricaPesatura } from '@/components/pesatura/scaricaPesatura'
@@ -81,6 +82,8 @@ function Contenuto({ espId, sessione, dati }: { espId: string; sessione: Session
   const [occupato, setOccupato] = useState(false)
   const [errore, setErrore] = useState<string | null>(null)
   const [confermaElimina, setConfermaElimina] = useState(false)
+  const [pesateAperte, setPesateAperte] = useState(false)
+  const [calcolatoreAperto, setCalcolatoreAperto] = useState(false)
 
   const campioni = useMemo(() => dati.campioni.filter(c => c.sessione_id === sessione.id), [dati.campioni, sessione.id])
   const idCampioni = useMemo(() => new Set(campioni.map(c => c.id)), [campioni])
@@ -168,6 +171,21 @@ function Contenuto({ espId, sessione, dati }: { espId: string; sessione: Session
         />
       </header>
 
+      {permessi.puoMisurare && (
+        <div role="group" aria-labelledby={`${idCurve}-giro`} className="flex flex-col gap-2">
+          <h2 id={`${idCurve}-giro`} className="text-title text-grafite">Pesa tutti i vasi</h2>
+          <p className="text-sm text-grafite-tenue">Un vaso dopo l&apos;altro, anche a voce.</p>
+          {/* Le tre fasi sono sempre raggiungibili, anche complete: servono a ripesare in fila. */}
+          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
+            {FASI.vasi.map(fase => (
+              <Link key={fase} to={percorsoPesataTaratura(espId, sessione.id, fase)} className={buttonVariants({ size: 'lg', className: 'justify-start' })}>
+                {NOMI_FASE[fase]}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       <section aria-labelledby={`${idCurve}-curve`} className="flex flex-col gap-4">
         <h2 id={`${idCurve}-curve`} className="text-title text-grafite">Curve di ritenzione</h2>
         {vasi.gruppi.length === 0 && <p className="text-grafite-tenue">Questa sessione non ha vasi.</p>}
@@ -185,38 +203,34 @@ function Contenuto({ espId, sessione, dati }: { espId: string; sessione: Session
         ))}
       </section>
 
-      <section aria-labelledby={`${idCurve}-pesate`} className="flex flex-col gap-3">
-        <h2 id={`${idCurve}-pesate`} className="text-title text-grafite">Pesate</h2>
-        <RiepilogoVasi
-          sessione={sessione}
-          campioni={campioni}
-          pesi={pesi}
-          puoAggiungere={permessi.puoMisurare}
-          puoCorreggere={permessi.puoCorreggere}
-          senzaRete={senzaRete}
-          onSalva={salva}
-          onElimina={eliminaUnPeso}
-        />
-      </section>
-
-      {vasi.gruppi.length > 0 && <Calcolatore gruppi={vasi.gruppi} sensore={vasi.sensore} />}
+      <ul className="-mx-4 flex flex-col border-t border-riga">
+        <Espandibile
+          titolo="Pesate" riassunto={campioni.length === 1 ? '1 vaso' : `${campioni.length} vasi`}
+          aperto={pesateAperte} onCambia={() => setPesateAperte(v => !v)}
+        >
+          <RiepilogoVasi
+            sessione={sessione}
+            campioni={campioni}
+            pesi={pesi}
+            puoAggiungere={permessi.puoMisurare}
+            puoCorreggere={permessi.puoCorreggere}
+            senzaRete={senzaRete}
+            onSalva={salva}
+            onElimina={eliminaUnPeso}
+          />
+        </Espandibile>
+        {vasi.gruppi.length > 0 && (
+          <Espandibile
+            titolo="Calcolatore" riassunto="Dalla % di capacità di campo alla lettura, e viceversa"
+            aperto={calcolatoreAperto} onCambia={() => setCalcolatoreAperto(v => !v)}
+          >
+            <Calcolatore gruppi={vasi.gruppi} sensore={vasi.sensore} senzaTitolo />
+          </Espandibile>
+        )}
+      </ul>
 
       <section aria-labelledby={`${idCurve}-azioni`} className="flex flex-col gap-3">
         <h2 id={`${idCurve}-azioni`} className="text-title text-grafite">Esporta e gestisci</h2>
-        {permessi.puoMisurare && (
-          <div role="group" aria-labelledby={`${idCurve}-giro`} className="flex flex-col gap-2">
-            <h3 id={`${idCurve}-giro`} className="text-base font-semibold text-grafite">Pesa tutti i vasi</h3>
-            <p className="text-sm text-grafite-tenue">Un vaso dopo l&apos;altro, anche a voce.</p>
-            {/* Le tre fasi sono sempre raggiungibili, anche complete: servono a ripesare in fila. */}
-            <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
-              {FASI.vasi.map(fase => (
-                <Link key={fase} to={percorsoPesataTaratura(espId, sessione.id, fase)} className={buttonVariants({ variant: 'outline', size: 'lg', className: 'justify-start' })}>
-                  {NOMI_FASE[fase]}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
         <div className="flex flex-col items-stretch gap-2 sm:items-start">
           <Button type="button" size="lg" disabled={occupato} onClick={() => void scarica()}>Scarica Excel</Button>
           {permessi.puoMisurare && (
