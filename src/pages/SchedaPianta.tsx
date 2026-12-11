@@ -1,21 +1,27 @@
+import { useMemo, useRef, type ChangeEvent, type RefObject } from 'react'
+import { Camera, ClipboardList, History, Info, NotebookPen } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useConfig, useMisurePianta } from '@/api/query'
 import { AppShell } from '@/components/AppShell'
 import { Caricamento, RigaStato, SENZA_RETE_ESPERIMENTO, SENZA_RETE_PIANTA } from '@/components/Caricamento'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
-import { AvvisiMancanti } from '@/components/scheda/AvvisiMancanti'
+import { StatoCaricamentoFoto } from '@/components/foto/AggiungiFoto'
+import { useCaricaFoto } from '@/components/foto/useCaricaFoto'
+import { Tasto } from '@/components/home/Tasto'
+import { AvvisiMancanti, useAvvisiMancanti } from '@/components/scheda/AvvisiMancanti'
 import { DatiPianta } from '@/components/scheda/DatiPianta'
-import { FotoPianta } from '@/components/scheda/FotoPianta'
 import { MisuraQuestaPianta } from '@/components/scheda/MisuraQuestaPianta'
+import { PannelliPianta, type NomePannelloPianta } from '@/components/scheda/PannelliPianta'
 import { StoriaPianta } from '@/components/scheda/StoriaPianta'
 import { UltimiValori } from '@/components/scheda/UltimiValori'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
 import type { ConfigEsperimento, Misura } from '@/domain/tipi'
 import { SOLO_LETTURA_MISURE } from '@/lib/ruoli'
 import { percorsoDiario, percorsoImpostazioni, percorsoPianta, percorsoPiante, type ArrivoDiario } from '@/lib/percorsi'
+import { formattaGiornoMese } from '@/lib/date'
 import { useOggi } from '@/lib/useOggi'
+import { usePannello } from '@/lib/usePannello'
 import { usePermessi } from '@/lib/usePermessi'
 import { useSenzaRete } from '@/lib/useSenzaRete'
 
@@ -27,15 +33,42 @@ interface SchedaCaricataProps {
   misure: UseQueryResult<Misura[]>
 }
 
-/** La scheda a configurazione caricata: intestazione, dati della pianta, riepilogo e avvisi, l'azione, storia, nota e foto. */
+/** La scheda a configurazione caricata: numero e trattamento, "Misura", poi i tasti; tutto il resto nei pannelli. */
 function SchedaCaricata({ espId, config, piantaId, oggi, misure }: SchedaCaricataProps) {
   const senzaRete = useSenzaRete()
   const permessi = usePermessi(espId)
+  const { aperto, apri, chiudi } = usePannello<NomePannelloPianta>()
+  const carica = useCaricaFoto(espId, { piantaId })
+  const campoScatto = useRef<HTMLInputElement>(null)
+  const campoGalleria = useRef<HTMLInputElement>(null)
+  const avvisi = useAvvisiMancanti(espId, config, misure.data, oggi)
+  // L'ultima data e quanti giorni hanno una misura: senza le misure, nessun numero sui tasti.
+  const giorni = useMemo(() => [...new Set((misure.data ?? []).map(m => m.data_rilievo))].sort(), [misure.data])
   const pianta = config.piante.find(p => p.id === piantaId)
   if (!pianta) return <p className="text-grafite">Questa pianta non esiste in questo esperimento.</p>
 
   const trattamento = config.trattamenti.find(t => t.id === pianta.trattamento_id)
   const strumentiAttivi = config.strumenti.filter(s => !s.archiviato).sort((a, b) => a.ordine - b.ordine)
+  const ultima = giorni.at(-1)
+
+  // Senza rete (Piano E, Task E7) una pianta che non è nella copia sul telefono non arriverà: lo si dice.
+  const inAttesa = senzaRete
+    ? <RigaStato testo={SENZA_RETE_PIANTA} />
+    : misure.isError
+      ? <ErroreConRiprova errore={misure.error} onRiprova={() => void misure.refetch()} />
+      : <Caricamento />
+
+  function scelte(evento: ChangeEvent<HTMLInputElement>) {
+    const files = evento.target.files ? Array.from(evento.target.files) : []
+    evento.target.value = ''
+    carica.aggiungi(files)
+  }
+
+  /** Dentro il tocco: i telefoni aprono fotocamera e galleria solo da qui. Il campo sta fuori dal pannello. */
+  function apriFile(campo: RefObject<HTMLInputElement | null>) {
+    campo.current?.click()
+    chiudi()
+  }
 
   return (
     <>
@@ -52,24 +85,6 @@ function SchedaCaricata({ espId, config, piantaId, oggi, misure }: SchedaCaricat
           </p>
         )}
       </div>
-
-      {/* Non dipende dalle misure: si vede subito. */}
-      <DatiPianta config={config} pianta={pianta} />
-
-      {/* Riepilogo, avvisi e storia vengono dalle misure della pianta: senza, nessun numero (né finto, né vecchio). */}
-      {misure.data === undefined ? (
-        // Senza rete (Piano E, Task E7) una pianta che non è nella copia sul telefono non arriverà: lo si dice.
-        senzaRete
-          ? <RigaStato testo={SENZA_RETE_PIANTA} />
-          : misure.isError
-            ? <ErroreConRiprova errore={misure.error} onRiprova={() => void misure.refetch()} />
-            : <Caricamento />
-      ) : (
-        <div className="flex flex-col gap-4">
-          <UltimiValori espId={espId} config={config} pianta={pianta} misure={misure.data} oggi={oggi} />
-          <AvvisiMancanti espId={espId} config={config} misure={misure.data} oggi={oggi} />
-        </div>
-      )}
 
       {!permessi.puoMisurare ? (
         // Un lettore guarda: al posto dell'azione una frase (Piano E, Task E10). Un ruolo ignoto non arriva qui.
@@ -92,30 +107,67 @@ function SchedaCaricata({ espId, config, piantaId, oggi, misure }: SchedaCaricat
         <MisuraQuestaPianta espId={espId} piantaId={pianta.id} strumenti={strumentiAttivi} />
       )}
 
-      {misure.data !== undefined && <StoriaPianta espId={espId} config={config} pianta={pianta} misure={misure.data} />}
-
-      {/* Non dipende dalle misure: si può scrivere una nota anche se non si leggono. Porta all'editor del Diario già
-          collegato a questa pianta, e a nota salvata o annullata si torna qui. */}
-      {permessi.puoMisurare && (
-        <Link
-          to={percorsoDiario(espId)}
-          state={{ nuovaPerPianta: pianta.id, ritorno: percorsoPianta(espId, pianta.id) } satisfies ArrivoDiario}
-          className={buttonVariants({ variant: 'outline', className: 'self-start' })}
+      <div className="grid grid-cols-2 gap-3">
+        <Tasto
+          nome="Ultimi valori"
+          icona={ClipboardList}
+          avviso={{ quanti: avvisi.length, testo: avvisi.length === 1 ? '1 dato mancante' : `${avvisi.length} dati mancanti` }}
+          onClick={() => apri('valori')}
         >
-          Aggiungi nota
-        </Link>
+          {ultima && <span className="text-sm font-normal text-grafite-tenue">{formattaGiornoMese(ultima)}</span>}
+        </Tasto>
+        <Tasto nome="Storia" icona={History} onClick={() => apri('storia')}>
+          {giorni.length > 0 && (
+            <span className="text-sm font-normal text-grafite-tenue">{giorni.length === 1 ? '1 giorno di misure' : `${giorni.length} giorni di misure`}</span>
+          )}
+        </Tasto>
+        <Tasto nome="Dati pianta" icona={Info} onClick={() => apri('dati')} />
+        {permessi.puoMisurare && (
+          <>
+            {/* Porta all'editor del Diario già collegato a questa pianta; a nota salvata o annullata si torna qui. */}
+            <Tasto
+              nome="Nota"
+              icona={NotebookPen}
+              to={percorsoDiario(espId)}
+              stato={{ nuovaPerPianta: pianta.id, ritorno: percorsoPianta(espId, pianta.id) } satisfies ArrivoDiario}
+            />
+            <Tasto nome="Foto" icona={Camera} onClick={() => apri('foto')} />
+          </>
+        )}
+      </div>
+
+      {permessi.puoMisurare && (
+        <>
+          <input ref={campoScatto} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} onChange={scelte} />
+          <input ref={campoGalleria} type="file" accept="image/*" multiple hidden tabIndex={-1} onChange={scelte} />
+          {/* Solo l'aggiunta: le foto della pianta stanno nella Storia. */}
+          <StatoCaricamentoFoto carica={carica} />
+        </>
       )}
 
-      {/* Solo l'aggiunta: le foto della pianta stanno nella Storia. Non aspetta le misure. */}
-      {permessi.puoMisurare && <FotoPianta espId={espId} piantaId={pianta.id} />}
+      <PannelliPianta
+        aperto={aperto}
+        onChiudi={chiudi}
+        puoMisurare={permessi.puoMisurare}
+        valori={() => (misure.data === undefined ? inAttesa : (
+          <div className="flex flex-col gap-4">
+            <UltimiValori espId={espId} config={config} pianta={pianta} misure={misure.data} oggi={oggi} />
+            <AvvisiMancanti espId={espId} config={config} misure={misure.data} oggi={oggi} />
+          </div>
+        ))}
+        storia={() => (misure.data === undefined ? inAttesa : <StoriaPianta espId={espId} config={config} pianta={pianta} misure={misure.data} />)}
+        // Non dipende dalle misure: si vede subito.
+        dati={() => <DatiPianta config={config} pianta={pianta} />}
+        onScatta={() => apriFile(campoScatto)}
+        onGalleria={() => apriFile(campoGalleria)}
+      />
     </>
   )
 }
 
 /**
- * Scheda della pianta, aperta dall'elenco delle piante: i dati della pianta, il riepilogo con un blocco per strumento
- * (con il confronto, discreto, con il trattamento), gli avvisi di dati mancanti e la storia. Non si misura qui: "Misura questa
- * pianta" porta alla misura con lo strumento scelto. Vale anche per gli esperimenti conclusi: i dati restano
+ * Scheda della pianta, aperta dall'elenco delle piante: numero e trattamento, "Misura" e i tasti Ultimi valori, Storia,
+ * Dati pianta, Nota e Foto. Non si misura qui: "Misura" porta alla misura con lo strumento scelto. Vale anche per gli esperimenti conclusi: i dati restano
  * modificabili dalla storia.
  */
 export function SchedaPianta() {

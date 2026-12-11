@@ -11,7 +11,7 @@ export interface Avviso {
   testo: string
 }
 
-type Props = { nome: string; icona: LucideIcon; children?: ReactNode; avviso?: Avviso } & ({ to: string } | { onClick: () => void })
+type Props = { nome: string; icona: LucideIcon; children?: ReactNode; avviso?: Avviso } & ({ to: string; stato?: unknown } | { onClick: () => void })
 
 /**
  * Un tasto grande della home. Con `to` apre una pagina; con `onClick` apre un pannello (più scelte). L'icona è solo
@@ -34,6 +34,6 @@ export function Tasto({ nome, icona: Icona, children, avviso, ...azione }: Props
     </>
   )
   return 'to' in azione
-    ? <Link to={azione.to} className={TASTO}>{contenuto}</Link>
+    ? <Link to={azione.to} state={azione.stato} className={TASTO}>{contenuto}</Link>
     : <button type="button" aria-haspopup="dialog" onClick={azione.onClick} className={TASTO}>{contenuto}</button>
 }

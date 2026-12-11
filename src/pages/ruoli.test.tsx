@@ -147,24 +147,24 @@ describe('scheda della pianta per ruolo', () => {
   it('il rilevatore misura, scrive note e aggiunge foto', async () => {
     vi.mocked(ruoloIn).mockResolvedValue('rilevatore')
     scheda()
-    expect(await screen.findByRole('button', { name: 'Misura questa pianta' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Aggiungi nota' })).toBeInTheDocument()
-    expect(screen.getByText('Aggiungi foto', { exact: false })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Misura' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Nota' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Foto' })).toBeInTheDocument()
   })
 
-  it('il lettore non ha "Misura questa pianta", "Aggiungi nota" né "Aggiungi foto": c\'è la frase', async () => {
+  it('il lettore non ha "Misura", "Nota" né "Foto": c\'è la frase', async () => {
     vi.mocked(ruoloIn).mockResolvedValue('lettore')
     scheda()
     expect(await screen.findByText(/Solo lettura: in questo esperimento/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Misura questa pianta' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Aggiungi nota' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Aggiungi foto', { exact: false })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Misura' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Nota' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Foto' })).not.toBeInTheDocument()
   })
 
   it('ruolo ignoto: tutto resta, come per il proprietario', async () => {
     vi.mocked(ruoloIn).mockRejectedValue(new TypeError('Failed to fetch'))
     scheda()
-    expect(await screen.findByRole('button', { name: 'Misura questa pianta' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Misura' })).toBeInTheDocument()
   })
 })
 
