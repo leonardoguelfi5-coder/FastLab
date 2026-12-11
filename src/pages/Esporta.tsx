@@ -15,7 +15,9 @@ import { SceltaCosa } from '@/components/esporta/SceltaCosa'
 import { SceltaPeriodo } from '@/components/esporta/SceltaPeriodo'
 import { SceltaPiante } from '@/components/esporta/SceltaPiante'
 import { scaricaExcel, strumentiDaLeggere, testoFase, type FaseExcel } from '@/components/esporta/scaricaExcel'
-import { scelteDaScelta, sceltaDaScelteUi, type ScelteUi } from '@/components/esporta/scelteUi'
+import { riassunti } from '@/components/esporta/riassunti'
+import { scelteDaScelta, sceltaDaScelteUi, type ProblemiScelte, type ScelteUi } from '@/components/esporta/scelteUi'
+import { Espandibile } from '@/components/Espandibile'
 import { Button } from '@/components/ui/button'
 import { costruisciCartella, type Cartella } from '@/domain/export/fogli'
 import { SCELTA_TUTTO, sceltaDaRicerca, type SceltaExport } from '@/domain/export/scelte'
@@ -63,6 +65,19 @@ function EsportaCaricato({ espId, config }: { espId: string; config: ConfigEsper
 
   const esito = useMemo(() => sceltaDaScelteUi(ui, config), [ui, config])
   const { scelta, problemi } = esito
+  const righe = riassunti(config, ui)
+
+  // Le quattro scelte partono chiuse; il problema di una chiusa si legge sotto il suo riassunto (aperta lo dice dentro).
+  const [aperte, setAperte] = useState<ReadonlySet<keyof ProblemiScelte>>(new Set())
+  const tendina = (nome: keyof ProblemiScelte) => ({
+    aperto: aperte.has(nome),
+    nota: aperte.has(nome) ? undefined : problemi[nome],
+    onCambia: () => setAperte(prima => {
+      const dopo = new Set(prima)
+      if (!dopo.delete(nome)) dopo.add(nome)
+      return dopo
+    }),
+  })
 
   // Il riepilogo costa fino a mezzo secondo con migliaia di misure: si calcola sulla scelta «in ritardo», così i chip
   // e i campi rispondono subito e il conto arriva dopo (intanto dice «Conto le righe…»).
@@ -141,29 +156,31 @@ function EsportaCaricato({ espId, config }: { espId: string; config: ConfigEsper
         <ExportSalvati espId={espId} config={config} inUso={origine} onApplica={applica} />
       </Sezione>
 
-      <Sezione titolo="1 · Cosa">
-        <SceltaCosa config={config} scelti={ui.strumenti} problema={problemi.strumenti} onCambia={strumenti => cambia({ strumenti })} />
-      </Sezione>
+      <ul aria-label="Cosa esportare" className="-mx-4 flex flex-col border-t border-riga">
+        <Espandibile {...tendina('strumenti')} titolo="1 · Cosa" riassunto={righe.cosa}>
+          <SceltaCosa config={config} scelti={ui.strumenti} problema={problemi.strumenti} onCambia={strumenti => cambia({ strumenti })} />
+        </Espandibile>
 
-      <Sezione titolo="2 · Quali piante">
-        <SceltaPiante
-          config={config} modo={ui.modoPiante} trattamenti={ui.trattamenti} cercato={ui.cercato}
-          trovate={esito.trovate} nonTrovate={esito.nonTrovate} problema={problemi.piante}
-          onModo={modoPiante => cambia({ modoPiante })} onTrattamenti={trattamenti => cambia({ trattamenti })}
-          onCercato={cercato => cambia({ cercato })}
-        />
-      </Sezione>
+        <Espandibile {...tendina('piante')} titolo="2 · Quali piante" riassunto={righe.piante}>
+          <SceltaPiante
+            config={config} modo={ui.modoPiante} trattamenti={ui.trattamenti} cercato={ui.cercato}
+            trovate={esito.trovate} nonTrovate={esito.nonTrovate} problema={problemi.piante}
+            onModo={modoPiante => cambia({ modoPiante })} onTrattamenti={trattamenti => cambia({ trattamenti })}
+            onCercato={cercato => cambia({ cercato })}
+          />
+        </Espandibile>
 
-      <Sezione titolo="3 · Periodo">
-        <SceltaPeriodo
-          modo={ui.modoPeriodo} settimane={ui.settimane} da={ui.da} a={ui.a} problema={problemi.periodo}
-          onModo={modoPeriodo => cambia({ modoPeriodo })} onDate={(da, a) => cambia({ da, a })}
-        />
-      </Sezione>
+        <Espandibile {...tendina('periodo')} titolo="3 · Periodo" riassunto={righe.periodo}>
+          <SceltaPeriodo
+            modo={ui.modoPeriodo} settimane={ui.settimane} da={ui.da} a={ui.a} problema={problemi.periodo}
+            onModo={modoPeriodo => cambia({ modoPeriodo })} onDate={(da, a) => cambia({ da, a })}
+          />
+        </Espandibile>
 
-      <Sezione titolo="4 · Come">
-        <SceltaCome come={ui.come} problema={problemi.come} onCambia={come => cambia({ come })} />
-      </Sezione>
+        <Espandibile {...tendina('come')} titolo="4 · Come" riassunto={righe.come}>
+          <SceltaCome come={ui.come} problema={problemi.come} onCambia={come => cambia({ come })} />
+        </Espandibile>
+      </ul>
 
       <Riepilogo stato={stato} />
 

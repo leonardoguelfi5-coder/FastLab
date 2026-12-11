@@ -142,7 +142,13 @@ const scarica = () => pulsante('Scarica Excel')
 const riepilogo = () => screen.getByRole('status', { name: 'Riepilogo' })
 const elencoSalvati = () => within(screen.getByRole('list', { name: 'Export salvati' }))
 const rigaSalvata = (nome: string) => elencoSalvati().getByText(nome).closest('li') as HTMLElement
-const sezione = (nome: string) => within(screen.getByRole('region', { name: nome }))
+const tastoScelta = (nome: string) => screen.getByRole('button', { name: new RegExp(`^${nome}`) })
+/** Il contenuto di una scelta: se è chiusa, prima la apre. */
+const sezione = (nome: string) => {
+  const tasto = tastoScelta(nome)
+  if (tasto.getAttribute('aria-expanded') === 'false') fireEvent.click(tasto)
+  return within(document.getElementById(tasto.getAttribute('aria-controls')!)!)
+}
 /** Il riepilogo finito di calcolare: c'è la riga «Il file conterrà:» e non più «Conto le righe…». */
 const riepilogoPronto = () => waitFor(() => expect(riepilogo()).toHaveTextContent('Il file conterrà:'))
 const azioneAnnulla = () => {
@@ -249,6 +255,23 @@ describe('Esporta: arrivo da «Scarica questa vista» del Dataset', () => {
 })
 
 describe('Esporta: le quattro scelte', () => {
+  it('le scelte partono chiuse, con il loro riassunto', async () => {
+    await apriCaricata()
+    for (const [nome, riassunto] of [['1 · Cosa', 'Tutti gli strumenti'], ['2 · Quali piante', 'Tutte'], ['3 · Periodo', 'Tutto'], ['4 · Come', 'valori']]) {
+      expect(tastoScelta(nome!)).toHaveAttribute('aria-expanded', 'false')
+      expect(tastoScelta(nome!)).toHaveTextContent(riassunto!)
+    }
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('una scelta con un problema lo dice anche da chiusa', async () => {
+    const { utente } = await apriCaricata()
+    await utente.click(sezione('2 · Quali piante').getByRole('radio', { name: 'Per trattamento…' }))
+    await utente.click(tastoScelta('2 · Quali piante'))
+    expect(tastoScelta('2 · Quali piante')).toHaveAttribute('aria-expanded', 'false')
+    expect(tastoScelta('2 · Quali piante')).toHaveTextContent('Scegli almeno un trattamento.')
+  })
+
   it('Cosa: i chip si scelgono e togliendo l\'ultimo lo dice', async () => {
     const { utente } = apri()
     await riepilogoPronto()
@@ -418,7 +441,7 @@ describe('Esporta: il riepilogo', () => {
     let finisci: (m: Map<string, string>) => void = () => {}
     vi.mocked(ultimaMisuraPerStrumento).mockImplementation(() => new Promise(r => { finisci = r }))
     const { utente } = apri()
-    await screen.findByRole('heading', { level: 2, name: '3 · Periodo' })
+    await screen.findByRole('button', { name: /^3 · Periodo/ })
     await utente.click(sezione('3 · Periodo').getByRole('radio', { name: 'Ultime 4 settimane' }))
     expect(await screen.findByText('Conto le righe…')).toBeInTheDocument()
     await act(async () => { finisci(new Map([[strumento('Altezza').id, '2026-10-15']])) })
