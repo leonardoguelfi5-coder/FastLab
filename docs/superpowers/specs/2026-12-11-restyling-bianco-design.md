@@ -41,7 +41,7 @@ schermate esistenti; niente riscrittura dell'interfaccia.
   testo tenue `#52615c`, verde `#0f7a5e` (premuto `#0b6650`, velato `#e6f4ee`). Contrasti WCAG 2.2 AA: testo 4.5:1,
   bordi dei controlli e icone 3:1.
 - Il verde è sia "ciò che si tocca" sia "salvato": lo stato salvato ha sempre anche il segno ✓ o il testo.
-- Un solo carattere nuovo in tutte le pagine, anche avvio e grafici (Inter, richiesta dell'utente del 2026-12-11). Icone Lucide a linea (le emoji nelle bozze erano segnaposto). Le icone degli strumenti
+- Un solo carattere nuovo in tutte le pagine, anche avvio e grafici (Figtree, richiesta dell'utente del 2026-12-11). Icone Lucide a linea (le emoji nelle bozze erano segnaposto). Le icone degli strumenti
   restano quelle di oggi.
 - Colori dei grafici (`src/domain/grafico.ts`, usati anche nell'immagine PNG): fondo bianco, otto serie leggibili
   su bianco (3:1), con le forme dei punti di oggi.

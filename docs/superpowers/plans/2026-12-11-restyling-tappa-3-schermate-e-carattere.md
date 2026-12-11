@@ -6,7 +6,7 @@
 
 **Architecture:** il carattere cambia nei token di `src/index.css` (più avvio e grafici, che lo scrivono a parte). Le schermate riusano i pezzi della tappa 2 (`Tasto`, `Pannello`, `usePannello`, `Espandibile`); dati, richieste e salvataggi non cambiano.
 
-**Tech Stack:** React 19, Vite, TypeScript, Tailwind 4, Base UI, react-router 7, TanStack Query, Vitest + Testing Library, `@fontsource-variable/inter`.
+**Tech Stack:** React 19, Vite, TypeScript, Tailwind 4, Base UI, react-router 7, TanStack Query, Vitest + Testing Library, `@fontsource-variable/figtree`.
 
 **Spec:** `docs/superpowers/specs/2026-12-11-restyling-bianco-design.md` (tabella "Le altre schermate" e "Aspetto").
 
@@ -34,14 +34,14 @@
 
 ### Task 1: Il carattere nuovo in tutta l'app
 
-**Scelta:** Inter, uno solo per testo, titoli e numeri (cifre della stessa larghezza). Quello delle immagini era il carattere del programma di disegno, che non si può mettere nell'app. Se l'utente ne sceglie un altro, cambiano solo il pacchetto e il nome.
+**Scelta:** Figtree, scelto dall'utente il 2026-12-11 dopo il confronto nel browser. Uno solo per testo, titoli e numeri (con `tabular-nums` le cifre hanno la stessa larghezza, controllato).
 
 **Files:**
 - Modify: `package.json`, `src/main.tsx`, `src/index.css`, `index.html`, `src/domain/grafico.ts`, `src/lib/graficoPng.ts`, `src/components/dataset/GraficoSvg.tsx`, `src/components/pesatura/GraficoCurve.tsx`
 - Test: `src/lib/carattere.test.ts` (nuovo), `src/domain/grafico.test.ts`, `src/lib/fontDati.test.ts`, `src/lib/graficoPng.test.ts`, `src/components/dataset/GraficoSvg.test.tsx`
 
 **Interfaces:**
-- Produces: `FONT_DATI = '"Inter Variable", system-ui, sans-serif'`; `larghezzaTesto(testo: string): number` in `src/domain/grafico.ts` (px a corpo 11), al posto di `LARGHEZZA_CARATTERE`.
+- Produces: `FONT_DATI = '"Figtree Variable", system-ui, sans-serif'`; `larghezzaTesto(testo: string): number` in `src/domain/grafico.ts` (px a corpo 11), al posto di `LARGHEZZA_CARATTERE`.
 
 - [ ] **Step 1: test che falliscono**
 
@@ -51,9 +51,9 @@ it('nessun file dell\'app nomina più i vecchi caratteri', () => {
   // tutti i .ts/.tsx/.css sotto src (esclusi i .test.), index.html e package.json
   expect(colpevoli).toEqual([])   // /Atkinson|Space Grotesk|atkinson-hyperlegible|space-grotesk/
 })
-it('testo, numeri e titoli usano Inter', () => {
+it('testo, numeri e titoli usano Figtree', () => {
   // in src/index.css le quattro righe --font-sans, --font-mono, --font-heading, --font-display
-  expect(riga).toContain('"Inter Variable"')
+  expect(riga).toContain('"Figtree Variable"')
 })
 ```
 In `grafico.test.ts`:
@@ -68,14 +68,14 @@ Run: `npx vitest run src/lib/carattere.test.ts src/domain/grafico.test.ts` — E
 
 - [ ] **Step 2: realizza**
 
-`npm install @fontsource-variable/inter` e `npm uninstall` dei tre pacchetti vecchi; import in `main.tsx`; i quattro token in `index.css`; in `index.css` anche `.font-mono { font-variant-numeric: tabular-nums; }`; i due `font-family` dell'avvio in `index.html`; `@font-face` e file woff2 latino (`@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url`, pesi 100–900) nei due grafici e in `graficoPng.ts`.
+`npm install @fontsource-variable/figtree` e `npm uninstall` dei tre pacchetti vecchi; import in `main.tsx`; i quattro token in `index.css`; in `index.css` anche `.font-mono { font-variant-numeric: tabular-nums; }`; i due `font-family` dell'avvio in `index.html`; `@font-face` e file woff2 latino (`@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url`, pesi 300–900) nei due grafici e in `graficoPng.ts`.
 
-`larghezzaTesto` somma per carattere: `MWmw%@` 10,2; altre maiuscole 7,9; cifre 7,1; `iIljr.,:;|!'()` e spazio 3,8; il resto 6,3. Sostituisce `length * LARGHEZZA_CARATTERE` nelle due misure (legenda e asse Y).
+`larghezzaTesto` somma per carattere: `MWmw%@` 10,8; altre maiuscole 7,9; cifre 7,1; `iIljr.,:;|!'()` e spazio 3,8; il resto 6,3. Sostituisce `length * LARGHEZZA_CARATTERE` nelle due misure (legenda e asse Y).
 
 Aggiorna i test che aspettavano il nome vecchio.
 
 - [ ] **Step 3:** `npx vitest run src/lib src/domain src/components/dataset src/components/pesatura` — Expected: PASS. Poi `npm run build && npm run test:sw` — Expected: PASS.
-- [ ] **Step 4: Commit** `feat(aspetto): Inter in tutta l'app, anche nei grafici`
+- [ ] **Step 4: Commit** `feat(aspetto): Figtree in tutta l'app, anche nei grafici`
 
 ---
 
@@ -256,9 +256,9 @@ Riepilogo, Pesate e Calcolatore stanno dietro `Espandibile` chiusi (non pannelli
 
 Le pagine Pesata, Modifica misura, Diario, Foto, Catalogo, creazione esperimento, Accedi, Registrati e Inviti cambiano solo aspetto: colori e carattere arrivano già dai token.
 
-- [ ] **Step 1:** riscrivi `DESIGN.md` con colori bianco e verde (da `src/index.css`), Inter, tasti, pannelli, tendine, avvisi. `PRODUCT.md` non si tocca.
+- [ ] **Step 1:** riscrivi `DESIGN.md` con colori bianco e verde (da `src/index.css`), Figtree, tasti, pannelli, tendine, avvisi. `PRODUCT.md` non si tocca.
 - [ ] **Step 2:** `npx vitest run`, `npx tsc -b`, `npm run build`, `npm run test:sw`, `npm run test:bundle` — Expected: tutti passano (un test che scade solo sotto carico si rilancia da solo).
-- [ ] **Step 3:** nel browser a 375 e a 320 px, con i dati di prova, apri **ogni pagina** dell'app. Per ognuna: nessuno scorrimento laterale, nessun testo tagliato, e `getComputedStyle` di testo, numeri e titoli dà `Inter Variable`. Guarda anche un PNG scaricato da Grafici con nomi di trattamento lunghi.
+- [ ] **Step 3:** nel browser a 375 e a 320 px, con i dati di prova, apri **ogni pagina** dell'app. Per ognuna: nessuno scorrimento laterale, nessun testo tagliato, e `getComputedStyle` di testo, numeri e titoli dà `Figtree Variable`. Guarda anche un PNG scaricato da Grafici con nomi di trattamento lunghi.
 - [ ] **Step 4: Commit** `docs(design): l'aspetto nuovo`
 
 ## Dopo l'ultimo task
