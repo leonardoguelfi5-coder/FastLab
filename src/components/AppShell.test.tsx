@@ -160,6 +160,16 @@ describe('AppShell', () => {
     expect(await screen.findByText('Elenco esperimenti')).toBeInTheDocument()
   })
 
+  it('un titolo lungo si scrive più piccolo, così le due righe stanno nella testata', () => {
+    mostra(<AppShell titolo="Hydrochar × Cuore di Bue"><p>Corpo</p></AppShell>)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-title', 'leading-tight')
+  })
+
+  it('un titolo corto resta grande', () => {
+    mostra(<AppShell titolo="Campo"><p>Corpo</p></AppShell>)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-headline')
+  })
+
   describe('il tasto casa', () => {
     function dentro(percorso: string, onUscita?: (evento: unknown, destinazione: string) => void) {
       render(

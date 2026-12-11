@@ -47,6 +47,9 @@ function testoUscita(daInviare: number, rifiutate: number): string {
   return frasi.join(' ')
 }
 
+/** Oltre questa lunghezza il titolo va su due righe: scritto più piccolo, le due righe stanno nei 56px della testata. */
+const TITOLO_LUNGO = 16
+
 /**
  * Intestazione e menu dell'utente comuni a tutte le pagine dopo l'accesso. La barra in alto è alta 56px
  * (fondo carta, linea riga sotto) e resta ferma mentre si scorre; il contenuto sta in una colonna centrale.
@@ -133,7 +136,7 @@ export function AppShell({ titolo, indietro, onUscita, azioni, children }: AppSh
             </Link>
           )}
           {/* Due righe al massimo: con la casa e la coda in testata un nome lungo si legge ancora. */}
-          <h1 className={cn('line-clamp-2 min-w-0 flex-1 text-headline leading-tight break-words text-grafite', !indietro && 'pl-2')}>{titolo}</h1>
+          <h1 className={cn('line-clamp-2 min-w-0 flex-1 break-words text-grafite', titolo.length > TITOLO_LUNGO ? 'text-title leading-tight' : 'text-headline', !indietro && 'pl-2')}>{titolo}</h1>
           <IndicatoreCoda />
           {azioni}
           {casa && (
