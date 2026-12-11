@@ -1,24 +1,25 @@
-import { Link, useParams } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
+import { useParams } from 'react-router-dom'
+import { FlaskConical, Gauge, HardDrive, Settings2, Sprout, Table, Users, type LucideIcon } from 'lucide-react'
 import { useConfig, useMembri, useSpazioProgetto } from '@/api/query'
 import { AppShell } from '@/components/AppShell'
 import { Caricamento } from '@/components/Caricamento'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
+import { Tasto } from '@/components/home/Tasto'
 import { megabyte } from '@/domain/spazio'
 import type { ConfigEsperimento } from '@/domain/tipi'
 import { percorsoHome, percorsoImpostazioni, type SezioneImpostazioni } from '@/lib/percorsi'
 
 const conta = (n: number, una: string, tante: string) => `${n} ${n === 1 ? una : tante}`
 
-/** Le righe dell'indice nell'ordine di lettura: ciò che si configura, poi lo spazio e le persone. */
-const SEZIONI: { sezione: SezioneImpostazioni; nome: string }[] = [
-  { sezione: 'generale', nome: 'Generale' },
-  { sezione: 'trattamenti', nome: 'Trattamenti' },
-  { sezione: 'piante', nome: 'Piante' },
-  { sezione: 'strumenti', nome: 'Strumenti' },
-  { sezione: 'fenologia', nome: 'Tabella fenologica' },
-  { sezione: 'spazio', nome: 'Spazio' },
-  { sezione: 'persone', nome: 'Persone' },
+/** I tasti dell'indice nell'ordine di lettura: ciò che si configura, poi lo spazio e le persone. */
+const SEZIONI: { sezione: SezioneImpostazioni; nome: string; icona: LucideIcon }[] = [
+  { sezione: 'generale', nome: 'Generale', icona: Settings2 },
+  { sezione: 'trattamenti', nome: 'Trattamenti', icona: FlaskConical },
+  { sezione: 'piante', nome: 'Piante', icona: Sprout },
+  { sezione: 'strumenti', nome: 'Strumenti', icona: Gauge },
+  { sezione: 'fenologia', nome: 'Tabella fenologica', icona: Table },
+  { sezione: 'spazio', nome: 'Spazio', icona: HardDrive },
+  { sezione: 'persone', nome: 'Persone', icona: Users },
 ]
 
 /** Il riassunto di ciò che la pagina contiene, sotto il nome: `56 piante, 8 trattamenti`. `null` finché non si sa. */
@@ -37,9 +38,8 @@ function riassunti(config: ConfigEsperimento, spazio: string | null, persone: st
 }
 
 /**
- * L'indice delle Impostazioni (Piano E, Task E10): una riga di quaderno per pagina, con il riassunto di ciò che
- * contiene e `›`. Le righe sono alte almeno 44 px. Il riassunto di Spazio e di Persone arriva dal database: se non
- * arriva la riga resta senza, e la pagina lo dirà.
+ * L'indice delle Impostazioni: un tasto per pagina, col riassunto di ciò che contiene sotto il nome. Il riassunto di
+ * Spazio e di Persone arriva dal database: se non arriva il tasto resta senza, e la pagina lo dirà.
  */
 export function Impostazioni() {
   const { espId = '' } = useParams()
@@ -61,21 +61,13 @@ export function Impostazioni() {
           ? <ErroreConRiprova errore={config.error} onRiprova={() => void config.refetch()} />
           : <Caricamento />
       ) : (
-        <nav aria-label="Impostazioni" className="-mx-4 flex flex-col border-t border-riga">
-          {SEZIONI.map(({ sezione, nome }) => (
-            <Link
-              key={sezione}
-              to={percorsoImpostazioni(espId, sezione)}
-              className="flex min-h-14 items-center gap-3 border-b border-riga px-4 py-3 transition-colors hover:bg-carta-ombra/70 active:bg-carta-ombra"
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-base font-medium text-grafite">{nome}</span>
-                {testi[sezione] !== null && (
-                  <span className="break-words font-mono text-dato tabular-nums text-grafite-tenue">{testi[sezione]}</span>
-                )}
-              </span>
-              <ChevronRight aria-hidden className="size-5 shrink-0 text-grafite-tenue" />
-            </Link>
+        <nav aria-label="Impostazioni" className="grid grid-cols-2 gap-3">
+          {SEZIONI.map(({ sezione, nome, icona }) => (
+            <Tasto key={sezione} nome={nome} icona={icona} to={percorsoImpostazioni(espId, sezione)}>
+              {testi[sezione] !== null && (
+                <span className="-mt-2 w-full text-sm font-normal text-grafite-tenue tabular-nums [overflow-wrap:anywhere]">{testi[sezione]}</span>
+              )}
+            </Tasto>
           ))}
         </nav>
       )}

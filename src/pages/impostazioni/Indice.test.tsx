@@ -94,7 +94,7 @@ beforeEach(() => {
 })
 
 describe('indice delle Impostazioni', () => {
-  it('una riga per pagina con il riassunto, `›` e un bersaglio di almeno 44 px', async () => {
+  it('l\'indice è una griglia di sette tasti, ognuno col suo riassunto', async () => {
     apri('/esperimenti/E/impostazioni')
     const indice = await screen.findByRole('navigation', { name: 'Impostazioni' })
     await waitFor(() => expect(within(indice).getByText('database 38 MB, foto 210 MB')).toBeInTheDocument())
@@ -105,7 +105,12 @@ describe('indice delle Impostazioni', () => {
     expect(within(indice).getByText('56 piante, 8 trattamenti')).toBeInTheDocument()
     expect(await within(indice).findByText('3 persone')).toBeInTheDocument()
     expect(within(indice).getByText('8 trattamenti')).toBeInTheDocument()
-    for (const r of righe) expect(r.className).toMatch(/min-h-14/)
+    expect(righe).toHaveLength(7)
+    expect(indice).toHaveClass('grid', 'grid-cols-2')
+    for (const r of righe) {
+      expect(r).toHaveClass('rounded-3xl')
+      expect(r.querySelector('svg[aria-hidden]')).not.toBeNull()
+    }
   })
 
   it('la freccia porta alla home dell\'esperimento', async () => {
