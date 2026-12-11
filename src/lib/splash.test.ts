@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { _azzeraSplash, chiudiSplash, DURATA_MINIMA_MS, DURATA_MINIMA_RIDOTTA_MS, DURATA_USCITA_MS } from './splash'
 
 function preparaPagina() {
-  document.head.innerHTML = '<meta name="theme-color" content="#0f2523" data-app="#fcf9f5">'
+  document.head.innerHTML = '<meta name="theme-color" content="#ffffff" data-app="#fcf9f5">'
   document.body.innerHTML = '<div id="splash"></div><div id="root"></div>'
   document.documentElement.classList.add('con-splash')
   window.__splashInizio = 0

@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COLORI_GRAFICO, COLORI_SERIE } from '@/domain/grafico'
+import { DURATA_MINIMA_MS } from '@/lib/splash'
 
 const css = readFileSync('src/index.css', 'utf8')
 const token = (nome: string) => css.match(new RegExp(`--${nome}:\\s*(#[0-9a-f]{6});`))?.[1] ?? ''
@@ -44,5 +45,24 @@ describe('tema chiaro', () => {
       carta: token('carta'), foglio: token('foglio'), grafite: token('grafite'),
       grafiteTenue: token('grafite-tenue'), riga: token('riga'), rigaForte: token('riga-forte'),
     })
+  })
+})
+
+describe('avvio', () => {
+  const html = readFileSync('index.html', 'utf8')
+  const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'))
+
+  it('pagina, splash e manifest sono bianchi', () => {
+    expect(html).toContain('<meta name="theme-color" content="#ffffff" />')
+    expect(html).not.toContain('#0f2523')
+    expect([manifest.background_color, manifest.theme_color]).toEqual(['#ffffff', '#ffffff'])
+  })
+
+  it('dura un secondo e le animazioni di ingresso ci stanno dentro', () => {
+    expect(DURATA_MINIMA_MS).toBe(1000)
+    const ingressi = [...html.matchAll(/splash-(?:alone|tendina|arrivo|nome|sale) (\d+)ms var\(--splash-ease\) (\d+)ms/g)]
+      .filter(m => Number(m[2]) < 1000) // la barra "sto ancora caricando" parte dopo
+    expect(ingressi.length).toBeGreaterThanOrEqual(5)
+    for (const m of ingressi) expect(Number(m[1]) + Number(m[2]), m[0]).toBeLessThanOrEqual(1000)
   })
 })
