@@ -259,11 +259,11 @@ describe('MisuraPianta: senza rete (Piano E, Task E7)', () => {
 })
 
 describe('MisuraPianta: intestazione', () => {
-  it('ha lo strumento come titolo, la freccia verso la scelta, "Pianta #1" con il trattamento e i soli campi dello strumento', async () => {
+  it('ha lo strumento come titolo, la freccia verso la mappa, "Pianta #1" con il trattamento e i soli campi dello strumento', async () => {
     apri('1')
     await pronta()
     expect(screen.getByRole('heading', { level: 1, name: 'SPAD' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', '/esperimenti/E/misura')
+    expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', `/esperimenti/E/misura/${idStrumento('SPAD')}`)
     expect(screen.getByRole('heading', { level: 2, name: 'Pianta #1' })).toBeInTheDocument()
     const trattamento = config.trattamenti.find(t => t.id === config.piante[0].trattamento_id)!
     expect(screen.getByText(trattamento.etichetta)).toBeInTheDocument()
@@ -791,7 +791,7 @@ describe('MisuraPianta: valori non salvati e bozze', () => {
 
     await utente.click(screen.getByRole('link', { name: 'Indietro' }))
     await utente.click(within(await dialogo()).getByRole('button', { name: 'Scarta' }))
-    await waitFor(() => expect(posizione()).toBe('/esperimenti/E/misura'))
+    await waitFor(() => expect(posizione()).toBe(`/esperimenti/E/misura/${idStrumento('SPAD')}`))
   })
 
   it('"Vai alla pianta" con valori scritti chiede se scartarli prima di cambiare pianta', async () => {
@@ -1371,14 +1371,14 @@ describe('MisuraPianta: salvataggio', () => {
     await utente.type(campo('Temp aria'), '24,5')
     await utente.click(pulsante('Salva e vai alla #36'))
     await utente.click(screen.getByRole('link', { name: 'Indietro' }))
-    expect(posizione()).toBe('/esperimenti/E/misura')
+    expect(posizione()).toBe(`/esperimenti/E/misura/${idStrumento('Termometro')}`)
 
     await act(async () => fallisci(new TypeError('Failed to fetch')))
 
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(
       /^Pianta #35 non salvata\. Rete debole: riprova\. I valori sono rimasti: riapri la pianta per riprovare\.$/,
     ), PERSISTENTE)
-    expect(posizione()).toBe('/esperimenti/E/misura')
+    expect(posizione()).toBe(`/esperimenti/E/misura/${idStrumento('Termometro')}`)
     // Durante il salvataggio l'uscita non chiede di scartare: i valori erano già partiti.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -2084,7 +2084,7 @@ describe('MisuraPianta: valori non salvati', () => {
     await utente.click(pulsante('Ora: 10:00'))
     await utente.click(screen.getByRole('link', { name: 'Indietro' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(posizione()).toBe('/esperimenti/E/misura')
+    expect(posizione()).toBe(`/esperimenti/E/misura/${idStrumento('Termometro')}`)
   })
 
   it('"+ Nuova misura" con una correzione scritta chiede se scartarla', async () => {
@@ -2116,7 +2116,7 @@ describe('MisuraPianta: valori non salvati', () => {
 
     await utente.click(screen.getByRole('link', { name: 'Indietro' }))
     await utente.click(within(await dialogo()).getByRole('button', { name: 'Scarta' }))
-    await waitFor(() => expect(posizione()).toBe('/esperimenti/E/misura'))
+    await waitFor(() => expect(posizione()).toBe(`/esperimenti/E/misura/${idStrumento('Termometro')}`))
     expect(bozzeSalvate()).toEqual([])
   })
 
@@ -2706,7 +2706,7 @@ describe('MisuraPianta: il giro più scorrevole (Piano E, Task E11)', () => {
     apri('1')
     await pronta()
     expect(pulsante('Salva e vai alla #2')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', '/esperimenti/E/misura')
+    expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', `/esperimenti/E/misura/${idStrumento('SPAD')}`)
   })
 
   it('l\'ordine del giro scelto decide la pianta dopo e la griglia', async () => {

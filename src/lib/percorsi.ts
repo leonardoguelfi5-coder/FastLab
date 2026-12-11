@@ -17,6 +17,9 @@ export const percorsoHome = (espId: string) => `/esperimenti/${parte(espId)}`
 /** Da qui si fa una nuova misura: la scelta dello strumento. */
 export const percorsoNuovaMisura = (espId: string) => `${percorsoHome(espId)}/misura`
 
+/** La mappa delle piante di un giro: si apre scelto lo strumento. */
+export const percorsoMappaGiro = (espId: string, strumentoId: string) => `${percorsoNuovaMisura(espId)}/${parte(strumentoId)}`
+
 /** La misura di una pianta con uno strumento, nel giro sequenziale. */
 export const percorsoMisuraPianta = (espId: string, strumentoId: string, piantaId: string) =>
   `${percorsoNuovaMisura(espId)}/${parte(strumentoId)}/${parte(piantaId)}`

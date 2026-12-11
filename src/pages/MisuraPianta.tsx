@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { celleGriglia, completamentoDiretto, prossimaDaMisurare, riepilogoGiro, statiPiante } from '@/domain/giro'
 import { misureStrumentoNelGiorno } from '@/domain/misure'
 import type { ConfigEsperimento, Misura, Pianta, Strumento } from '@/domain/tipi'
-import { percorsoFineGiro, percorsoMisuraPianta, percorsoNuovaMisura, percorsoPianta } from '@/lib/percorsi'
+import { percorsoFineGiro, percorsoMappaGiro, percorsoMisuraPianta, percorsoPianta } from '@/lib/percorsi'
 import { useSenzaRete } from '@/lib/useSenzaRete'
 import { useCampoStore } from '@/store/campo'
 
@@ -261,10 +261,10 @@ export function MisuraPianta() {
     if (idAttivo && useCampoStore.getState().dati(espId).strumentoId !== idAttivo) setStrumento(espId, idAttivo)
   }, [espId, idAttivo, setStrumento])
 
-  // Misurando dalla scheda della pianta, indietro riporta alla scheda e non alla scelta dello strumento.
+  // Misurando dalla scheda della pianta, indietro riporta alla scheda e non alla mappa del giro.
   const location = useLocation()
   const daScheda = (location.state as ArrivoScheda | null)?.daScheda === true
-  const verso = daScheda ? percorsoPianta(espId, piantaId) : percorsoNuovaMisura(espId)
+  const verso = daScheda ? percorsoPianta(espId, piantaId) : percorsoMappaGiro(espId, strumentoId)
   return (
     <AppShell
       titolo={attivo ? attivo.nome : 'Misura'}

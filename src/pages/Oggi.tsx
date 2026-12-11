@@ -62,7 +62,7 @@ function Strumenti({ espId, config, oggi }: { espId: string; config: ConfigEsper
   // Con la data di rilievo di oggi è la stessa query di sopra: una sola lettura.
   const misureRilievo = useMisureGiorno(espId, dataRilievo)
   const ultime = useUltimeMisure(espId)
-  const avvia = useAvviaMisura(espId)
+  const { avvia } = useAvviaMisura(espId)
   const ordine = useCampoStore(s => s.dati(espId, oggi).ordineGiro)
 
   // I dati restano anche se una rilettura in background fallisce; prima del primo successo non c'è nulla da calcolare.

@@ -78,7 +78,7 @@ function SceltaCaricata({ espId, config }: { espId: string; config: ConfigEsperi
   const oggi = useOggi()
   const { strumentoId, dataRilievo, ordineGiro } = useCampoStore(s => s.dati(espId, oggi))
   const setOrdineGiro = useCampoStore(s => s.setOrdineGiro)
-  const scegli = useAvviaMisura(espId)
+  const { avvia, riprendi } = useAvviaMisura(espId)
   const misure = useMisureGiorno(espId, dataRilievo)
   const ultime = useUltimeMisure(espId)
   // I dati restano anche se una rilettura in background fallisce: il progresso e "Riprendi" non spariscono per questo.
@@ -117,11 +117,11 @@ function SceltaCaricata({ espId, config }: { espId: string; config: ConfigEsperi
             <VoceStrumento
               strumento={riga.strumento}
               testo={testoSecondario(riga.giro, misure.isPending, ultime, riga.strumento.id, oggi, dataRilievo)}
-              onScegli={() => scegli(riga)}
+              onScegli={() => avvia(riga)}
             />
             {riga === inCima && riga.prossima && (
               <div className="px-4 pb-3">
-                <Button size="lg" className="h-14 w-full" onClick={() => scegli(riga)}>
+                <Button size="lg" className="h-14 w-full" onClick={() => riprendi(riga)}>
                   {`Riprendi dalla pianta ${riga.prossima.etichetta}`}
                 </Button>
               </div>
