@@ -81,7 +81,7 @@ Aggiorna i test che aspettavano il nome vecchio.
 
 ### Task 2: Il tasto con l'avviso
 
-**Files:** Modify `src/components/home/Tasto.tsx`; Test `src/components/home/Tasto.test.tsx`
+**Files:** Modify `src/components/home/Tasto.tsx`; Test `src/components/home/Tasto.test.tsx` (nuovo)
 
 **Interfaces:**
 - Produces: `Tasto` accetta `avviso?: { quanti: number; testo: string }`; la classe `TASTO` è esportata.
@@ -240,7 +240,7 @@ Riepilogo, Pesate e Calcolatore stanno dietro `Espandibile` chiusi (non pannelli
 
 ### Task 11: Piccoli difetti rimasti dalla tappa 2
 
-**Files:** Modify `src/components/giro/MappaGiro.tsx`, la pagina di modifica misura; Test i rispettivi
+**Files:** Modify `src/pages/MappaGiro.tsx`, `src/pages/ModificaMisura.tsx`; Test `src/pages/MappaGiro.test.tsx` e quello di ModificaMisura
 
 - [ ] La mappa non dice "Parti dalla #1" mentre le misure caricano; con una data diversa da oggi non dice "di oggi"; dopo un errore ha "Riprova".
 - [ ] La freccia della mappa e il tasto indietro del telefono portano nello stesso posto.
