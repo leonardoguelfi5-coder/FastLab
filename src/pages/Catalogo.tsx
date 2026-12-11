@@ -193,7 +193,7 @@ export function Catalogo() {
     <AppShell
       titolo="Catalogo strumenti"
       indietro="/"
-      onIndietro={evento => {
+      onUscita={evento => {
         if (!modificato) return
         evento.preventDefault()
         setConferma('esci')

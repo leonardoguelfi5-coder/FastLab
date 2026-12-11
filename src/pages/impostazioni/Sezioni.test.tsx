@@ -1499,6 +1499,17 @@ describe('Impostazioni: tabella fenologica', () => {
 })
 
 describe('Impostazioni: uscita', () => {
+  it('la casa con uno strumento non salvato chiede prima; "Scarta" porta alla home', async () => {
+    const { utente } = apri('strumenti')
+    await pronta()
+    await utente.click(rigaStrumento('Metro'))
+    await utente.type(aperta(rigaStrumento('Metro')).getByLabelText('Nome dello strumento'), ' lungo')
+    await utente.click(screen.getByRole('link', { name: 'Home dell\'esperimento' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Scartare le modifiche non salvate?' })
+    await utente.click(within(dialogo).getByRole('button', { name: 'Scarta' }))
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/esperimenti\/E$/))
+  })
+
   it('senza modifiche la freccia torna subito all\'indice delle Impostazioni', async () => {
     const { utente } = apri('piante')
     await pronta()

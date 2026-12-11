@@ -470,11 +470,15 @@ export function ModificaMisura() {
     <AppShell
       titolo="Modifica misura"
       indietro={alla ?? percorsoHome(espId)}
-      onIndietro={alla ? evento => {
-        // La freccia fa lo stesso ritorno del salvataggio, dopo aver chiesto se scartare le modifiche.
+      onUscita={alla ? (evento, destinazione) => {
+        // La freccia fa lo stesso ritorno del salvataggio, dopo aver chiesto se scartare le modifiche. La casa porta
+        // alla sua pagina, e chiede solo se c'è qualcosa da perdere.
+        const freccia = destinazione === alla
+        if (!freccia && !modulo.current?.modificato) return
         evento.preventDefault()
-        if (modulo.current?.modificato) setInAttesa({ esegui: esci })
-        else esci()
+        const vai = freccia ? esci : () => navigate(destinazione)
+        if (modulo.current?.modificato) setInAttesa({ esegui: vai })
+        else vai()
       } : undefined}
     >
       {contenuto()}

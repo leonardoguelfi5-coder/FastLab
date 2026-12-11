@@ -9,7 +9,7 @@ export function Laboratorio() {
   const { espId = '' } = useParams()
 
   return (
-    <AppShell titolo="Laboratorio" indietro={percorsoHome(espId)} nav={espId}>
+    <AppShell titolo="Laboratorio" indietro={percorsoHome(espId)}>
       <ElencoVoci voci={vociLaboratorio(espId)} etichetta="Strumenti di laboratorio" />
     </AppShell>
   )

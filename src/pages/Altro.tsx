@@ -9,7 +9,7 @@ export function Altro() {
   const { espId = '' } = useParams()
 
   return (
-    <AppShell titolo="Altro" indietro={percorsoHome(espId)} nav={espId}>
+    <AppShell titolo="Altro" indietro={percorsoHome(espId)}>
       <ElencoVoci voci={vociAltro(espId)} etichetta="Configurazione" />
     </AppShell>
   )

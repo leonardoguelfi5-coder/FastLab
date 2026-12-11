@@ -76,10 +76,10 @@ export function leggiArrivoDiario(stato: unknown, espId: string): ArrivoDiario {
   return arrivo
 }
 
-/** La galleria delle foto dell'esperimento. */
-/** La pagina Altro: le sezioni che non stanno nella barra in basso. */
+/** La pagina Altro: ciò che serve di rado, le stesse voci del pannello della home. */
 export const percorsoAltro = (espId: string) => `${percorsoHome(espId)}/altro`
 
+/** La galleria delle foto dell'esperimento. */
 export const percorsoGalleria = (espId: string) => `${percorsoHome(espId)}/foto`
 
 /** Elenco delle piante di un esperimento. */

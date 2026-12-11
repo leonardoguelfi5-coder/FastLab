@@ -2102,6 +2102,27 @@ describe('MisuraPianta: valori non salvati', () => {
     expect(salvaMisura).not.toHaveBeenCalled()
   })
 
+  it('la casa senza valori scritti porta subito alla home', async () => {
+    const utente = userEvent.setup()
+    apriT('35')
+    await pronta()
+    await utente.click(screen.getByRole('link', { name: 'Home dell\'esperimento' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(posizione()).toBe('/esperimenti/E')
+  })
+
+  it('la casa con valori scritti chiede prima; "Scarta" porta alla home', async () => {
+    const utente = userEvent.setup()
+    apriT('35')
+    await pronta()
+    await utente.type(campo('Temp aria'), '1')
+    await utente.click(screen.getByRole('link', { name: 'Home dell\'esperimento' }))
+    expect(posizione()).toBe(percorso('Termometro', '35'))
+    await utente.click(within(await dialogo()).getByRole('button', { name: 'Scarta' }))
+    await waitFor(() => expect(posizione()).toBe('/esperimenti/E'))
+    expect(bozzeSalvate()).toEqual([])
+  })
+
   it('la freccia indietro con l\'ora cambiata a mano chiede conferma; "Scarta" esce davvero', async () => {
     const utente = userEvent.setup()
     apriT('35')

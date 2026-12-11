@@ -45,7 +45,7 @@ export function Taratura() {
   const voci = pesatura.data ? vociDi(pesatura.data) : []
 
   return (
-    <AppShell titolo="Taratura e stress idrico" indietro={percorsoLaboratorio(espId)} nav={espId}>
+    <AppShell titolo="Taratura e stress idrico" indietro={percorsoLaboratorio(espId)}>
       <div className="flex flex-col gap-8">
         {senzaRete && (
           <p role="status" className="flex items-start gap-2 text-base text-grafite-tenue">

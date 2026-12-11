@@ -258,7 +258,7 @@ export function ElencoPiante() {
   const dati = config.data
 
   return (
-    <AppShell titolo="Piante" indietro={percorsoHome(espId)} nav={espId}>
+    <AppShell titolo="Piante" indietro={percorsoHome(espId)}>
       {dati === undefined ? (
         config.isError
           ? <ErroreConRiprova errore={config.error} onRiprova={() => void config.refetch()} />

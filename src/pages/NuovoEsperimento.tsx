@@ -147,7 +147,7 @@ function Procedura({ chiave, crea, catalogo, dalModello = false }: ProceduraProp
   const blocco = lavoro ? motivoBlocco(lavoro.bozza, lavoro.righe) : null
 
   return (
-    <AppShell titolo={TITOLO} indietro="/" onIndietro={chiediPrimaDiUscire}>
+    <AppShell titolo={TITOLO} indietro="/" onUscita={chiediPrimaDiUscire}>
       {ripristinato && (
         <div role="status" className="flex items-center gap-1 rounded-lg bg-carta-ombra py-1 pr-1 pl-4">
           <p className="flex-1 text-base text-grafite">Bozza ripristinata.</p>

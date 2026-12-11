@@ -244,7 +244,7 @@ export function MisuraPianta() {
   const config = useConfig(espId)
   // Si caricano insieme alla configurazione, non dopo.
   const misure = useMisurePianta(piantaId)
-  const { oggi, conferma, onModifiche, onIndietro, dialogo } = useModuloProtetto(espId)
+  const { oggi, conferma, onModifiche, onUscita, dialogo } = useModuloProtetto(espId)
   const dataRilievo = useCampoStore(s => s.dati(espId, oggi).dataRilievo)
   const misureGiorno = useMisureGiorno(espId, dataRilievo)
   const setStrumento = useCampoStore(s => s.setStrumento)
@@ -269,7 +269,7 @@ export function MisuraPianta() {
     <AppShell
       titolo={attivo ? attivo.nome : 'Misura'}
       indietro={verso}
-      onIndietro={onIndietro(verso)}
+      onUscita={onUscita}
     >
       {dati === undefined ? (
         senzaRete
