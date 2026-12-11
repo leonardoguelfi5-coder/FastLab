@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -304,13 +304,20 @@ describe('elenco esperimenti per ruolo', () => {
     id, nome: `Esp ${id}`, stato: 'in_corso' as const, data_inizio: null, n_piante: 4, n_trattamenti: 2, ultima_data: null, piante_ultima_data: 0, ruolo,
   })
 
-  it('sotto il nome, per quelli condivisi, "Rilevatore" o "Lettore"; per i propri nulla', async () => {
+  it('nel pannello di ognuno, per quelli condivisi, "Rilevatore" o "Lettore"; per i propri nulla', async () => {
     vi.mocked(listaEsperimenti).mockResolvedValue([riga('a', 'proprietario'), riga('b', 'rilevatore'), riga('c', 'lettore')])
+    const utente = userEvent.setup()
     apri('/', '/', <Esperimenti />)
     await screen.findByText('Esp b')
-    expect(screen.getByText('Rilevatore')).toBeInTheDocument()
-    expect(screen.getByText('Lettore')).toBeInTheDocument()
-    expect(screen.queryByText('Proprietario')).not.toBeInTheDocument()
+    for (const [id, ruolo] of [['a', null], ['b', 'Rilevatore'], ['c', 'Lettore']] as const) {
+      await utente.click(screen.getByRole('button', { name: `Altre azioni per Esp ${id}` }))
+      const aperto = await screen.findByRole('dialog', { name: `Esp ${id}` })
+      if (ruolo) expect(within(aperto).getByText(ruolo)).toBeInTheDocument()
+      else expect(within(aperto).queryByText(/Rilevatore|Lettore/)).not.toBeInTheDocument()
+      expect(within(aperto).queryByText('Proprietario')).not.toBeInTheDocument()
+      await utente.click(within(aperto).getByRole('button', { name: 'Chiudi' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
   })
 })
 
