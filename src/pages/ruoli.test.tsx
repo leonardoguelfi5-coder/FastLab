@@ -95,7 +95,7 @@ describe('home per ruolo', () => {
   it.each(['proprietario', 'rilevatore'] as const)('%s ha "Nuova misura"', async ruolo => {
     vi.mocked(ruoloIn).mockResolvedValue(ruolo)
     home()
-    expect(await screen.findByRole('link', { name: /^Nuova misura/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Nuova misura/ })).toBeInTheDocument()
     expect(screen.queryByText('Solo lettura')).not.toBeInTheDocument()
   })
 
@@ -103,21 +103,31 @@ describe('home per ruolo', () => {
     vi.mocked(ruoloIn).mockResolvedValue('lettore')
     home()
     expect(await screen.findByText('Solo lettura')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Nuova misura/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Dataset/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nuova misura/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dati' })).toBeInTheDocument()
+  })
+
+  it('il lettore in "Diario e foto" non ha le voci che scrivono', async () => {
+    vi.mocked(ruoloIn).mockResolvedValue('lettore')
+    const utente = home()
+    await screen.findByText('Solo lettura')
+    await utente.click(screen.getByRole('button', { name: 'Diario e foto' }))
+    expect(await screen.findByRole('link', { name: 'Galleria' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Nuova nota' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Scatta una foto' })).not.toBeInTheDocument()
   })
 
   it('se il ruolo non si riesce a leggere (senza rete e senza copia) "Nuova misura" resta: il giro non si blocca', async () => {
     vi.mocked(ruoloIn).mockRejectedValue(new TypeError('Failed to fetch'))
     home()
-    expect(await screen.findByRole('link', { name: /^Nuova misura/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Nuova misura/ })).toBeInTheDocument()
     await waitFor(() => expect(ruoloIn).toHaveBeenCalled())
     expect(screen.queryByText('Solo lettura')).not.toBeInTheDocument()
   })
 
   it('il ruolo si legge in anticipo, con la configurazione', async () => {
     home()
-    await screen.findByRole('link', { name: /^Nuova misura/ })
+    await screen.findByRole('button', { name: /^Nuova misura/ })
     expect(ruoloIn).toHaveBeenCalledWith('E')
   })
 })

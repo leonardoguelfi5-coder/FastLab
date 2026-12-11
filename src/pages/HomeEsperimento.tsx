@@ -1,42 +1,43 @@
-import { useMemo, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { Camera, BarChart3, CalendarDays, ChevronRight, NotebookPen, Plus, type LucideIcon } from 'lucide-react'
-import { IconaStrumento, IconaTonda } from '@/components/IconaTonda'
+import { useMemo, useRef, type ChangeEvent } from 'react'
+import { useParams } from 'react-router-dom'
+import { BarChart3, CalendarDays, FlaskConical, Leaf, MoreHorizontal, NotebookPen, Plus } from 'lucide-react'
 import { useConfig, useMisureGiorno, useNote, useUltimeMisure } from '@/api/query'
 import { AppShell } from '@/components/AppShell'
 import { Caricamento } from '@/components/Caricamento'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
+import { StatoCaricamentoFoto } from '@/components/foto/AggiungiFoto'
+import { useCaricaFoto } from '@/components/foto/useCaricaFoto'
+import { PannelliHome, type NomePannello } from '@/components/home/PannelliHome'
+import { Tasto } from '@/components/home/Tasto'
 import { senzaNoteInEliminazione } from '@/components/note/eliminaNotaConAnnulla'
 import { chiaveSpuntaPromemoria } from '@/components/note/spuntaPromemoriaConAnnulla'
-import { promemoriaDelGiorno } from '@/domain/note'
 import { riepilogoGiro, statiPiante } from '@/domain/giro'
+import { promemoriaDelGiorno } from '@/domain/note'
 import { daSistemare } from '@/domain/statistiche'
 import type { ConfigEsperimento } from '@/domain/tipi'
 import { inEliminazione } from '@/lib/eliminaConAnnulla'
-import { percorsoDataset, percorsoDiario, percorsoGalleria, percorsoNuovaMisura, percorsoOggi } from '@/lib/percorsi'
 import { useLetturaInAnticipo } from '@/lib/letturaInAnticipo'
+import { percorsoOggi, percorsoPiante } from '@/lib/percorsi'
 import { SOLO_LETTURA } from '@/lib/ruoli'
 import { useOggi } from '@/lib/useOggi'
+import { usePannello } from '@/lib/usePannello'
 import { usePermessi } from '@/lib/usePermessi'
-import { cn } from '@/lib/utils'
 import { useCampoStore } from '@/store/campo'
 
-/** "56 piante · 8 trattamenti · in corso", con il singolare dove serve. */
-function riepilogo({ esperimento, piante, trattamenti }: ConfigEsperimento): string {
+/** "56 piante · in corso", con il singolare dove serve. */
+function riepilogo({ esperimento, piante }: ConfigEsperimento): string {
   const nPiante = piante.length === 1 ? '1 pianta' : `${piante.length} piante`
-  const nTrattamenti = trattamenti.length === 1 ? '1 trattamento' : `${trattamenti.length} trattamenti`
-  return `${nPiante} · ${nTrattamenti} · ${esperimento.stato === 'concluso' ? 'concluso' : 'in corso'}`
+  return `${nPiante} · ${esperimento.stato === 'concluso' ? 'concluso' : 'in corso'}`
 }
 
 /**
- * Il giro in corso dello strumento scelto l'ultima volta, alla data di rilievo: "🌡 SPAD in corso · 34/56". Compare
- * solo con uno strumento non archiviato dell'esperimento, almeno una pianta già toccata e il giro non finito; per
- * il resto (nessuna scelta, giro non cominciato o finito) la striscia ha solo il titolo. Gli stati si calcolano solo
- * a misure arrivate (dopo un primo successo; una rilettura fallita lascia quelle già lette): senza, non si può dire
- * quali piante sono fatte. Un errore di lettura qui non si mostra: non serve per aprire la misura, e la home non deve
- * allarmare per un dettaglio. L'icona è a parte, per tenerla fuori dal nome che leggono i lettori di schermo.
+ * Il giro in corso dello strumento scelto l'ultima volta, alla data di rilievo: "SPAD, 34 di 56". Compare solo con uno
+ * strumento non archiviato dell'esperimento, almeno una pianta già toccata e il giro non finito; per il resto (nessuna
+ * scelta, giro non cominciato o finito) il tasto ha solo il titolo. Gli stati si calcolano solo a misure arrivate (dopo
+ * un primo successo; una rilettura fallita lascia quelle già lette): senza, non si può dire quali piante sono fatte. Un
+ * errore di lettura qui non si mostra: non serve per aprire la misura, e la home non deve allarmare per un dettaglio.
  */
-function useGiroInCorso(espId: string, config: ConfigEsperimento): { icona: string | null; testo: string; fatte: number; totale: number } | null {
+function useGiroInCorso(espId: string, config: ConfigEsperimento): string | null {
   const oggi = useOggi()
   const { strumentoId, dataRilievo } = useCampoStore(s => s.dati(espId, oggi))
   // Senza uno strumento scelto non c'è giro da mostrare: non si legge nulla (la home non paga una query per niente).
@@ -51,132 +52,8 @@ function useGiroInCorso(espId: string, config: ConfigEsperimento): { icona: stri
     const { fatte, totale } = riepilogoGiro(config.piante, stati)
     const cominciato = [...stati.values()].some(stato => stato !== 'da_fare')
     if (!cominciato || fatte >= totale) return null
-    return { icona: strumento.icona, testo: `${strumento.nome} in corso · ${fatte}/${totale}`, fatte, totale }
+    return `${strumento.nome}, ${fatte} di ${totale}`
   }, [dati, config, strumentoId])
-}
-
-/** L'anello del giro in corso: quante piante sono fatte sul totale. Solo decorativo, il testo lo dice già. */
-function AnelloGiro({ fatte, totale }: { fatte: number; totale: number }) {
-  const r = 31
-  const giro = 2 * Math.PI * r
-  return (
-    <svg aria-hidden viewBox="0 0 74 74" className="size-[76px] shrink-0">
-      <circle cx="37" cy="37" r={r} stroke="rgb(255 255 255 / 0.25)" strokeWidth="7" fill="none" />
-      <circle
-        cx="37" cy="37" r={r} stroke="#ffffff" strokeWidth="7" fill="none" strokeLinecap="round"
-        strokeDasharray={`${(fatte / Math.max(totale, 1)) * giro} ${giro}`} transform="rotate(-90 37 37)"
-      />
-      <text x="37" y="36" textAnchor="middle" fontSize="17" fontWeight="700" fill="currentColor" className="font-display">{fatte}</text>
-      <text x="37" y="49" textAnchor="middle" fontSize="8.5" fill="currentColor" opacity="0.75">di {totale}</text>
-    </svg>
-  )
-}
-
-/**
- * La fascia verde in testa: quante piante, il riepilogo, l'anello del giro a metà e "Nuova misura" (o, per un
- * lettore, la tessera di sola lettura). Sotto "Nuova misura", se c'è un giro a metà, si dice a che punto è.
- */
-function Fascia({ espId, config, puoMisurare }: { espId: string; config: ConfigEsperimento; puoMisurare: boolean }) {
-  const giro = useGiroInCorso(espId, config)
-  const nPiante = config.piante.length
-
-  return (
-    <section className="-mx-4 -mt-6 flex flex-col gap-4 rounded-b-[34px] bg-fascia px-5 pt-5 pb-6 text-white">
-      <div className="flex items-center gap-4">
-        <div className="min-w-0 flex-1">
-          <p aria-hidden className="font-display text-[52px] leading-none font-bold tracking-tight tabular-nums">
-            {nPiante}
-            <span className="ml-1.5 text-xl tracking-normal">{nPiante === 1 ? 'pianta' : 'piante'}</span>
-          </p>
-          {/* Il numero grande dice già le piante: a vista resta il resto, ai lettori di schermo la frase intera. */}
-          <p className="sr-only">{riepilogo(config)}</p>
-          <p aria-hidden className="mt-2 font-mono text-label tabular-nums text-white/80">{riepilogo(config).split(' · ').slice(1).join(' · ')}</p>
-        </div>
-        {giro && <AnelloGiro fatte={giro.fatte} totale={giro.totale} />}
-      </div>
-      {puoMisurare ? (
-        <Link
-          to={percorsoNuovaMisura(espId)}
-          className="flex min-h-14 items-center gap-3 rounded-full bg-white/15 px-5 py-3 text-white transition-colors hover:bg-white/20 active:bg-white/25"
-        >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex items-center gap-2 text-title"><Plus aria-hidden className="size-5" strokeWidth={2.5} />Nuova misura</span>
-            {giro && (
-              <span className="font-mono text-label tabular-nums text-white/85">
-                <IconaStrumento emoji={giro.icona} piccola className="mr-1.5 inline-flex size-5 bg-white/15 align-middle text-white" />
-                {giro.testo}
-              </span>
-            )}
-          </span>
-          <ChevronRight aria-hidden className="size-6 shrink-0" />
-        </Link>
-      ) : <TesseraSoloLettura />}
-    </section>
-  )
-}
-
-/** "oggi", "ieri", "3 giorni fa": date AAAA-MM-GG confrontate a mezzogiorno, così l'ora legale non sposta i giorni. */
-function quantoTempoFa(data: string, oggi: string): string {
-  const giorni = Math.round((Date.parse(`${oggi}T12:00:00`) - Date.parse(`${data}T12:00:00`)) / 86400000)
-  if (giorni <= 0) return 'oggi'
-  if (giorni === 1) return 'ieri'
-  return `${giorni} giorni fa`
-}
-
-/**
- * Le ultime misure in ordine di tempo: ogni strumento attivo con la data della sua ultima misura, dalla più recente;
- * quelli mai misurati in fondo. Toccando uno strumento si apre il suo grafico nel Dataset. Finché le date non sono
- * arrivate (o se la lettura non riesce) la sezione non c'è: la home non mostra dati finti né allarma.
- */
-function UltimeMisure({ espId, config }: { espId: string; config: ConfigEsperimento }) {
-  const oggi = useOggi()
-  const ultime = useUltimeMisure(espId).data
-  const strumenti = config.strumenti.filter(s => !s.archiviato)
-  if (!ultime || strumenti.length === 0) return null
-
-  const ordinati = [...strumenti].sort((a, b) => (ultime.get(b.id) ?? '').localeCompare(ultime.get(a.id) ?? ''))
-
-  return (
-    <section aria-labelledby="titolo-ultime" className="flex flex-col gap-1">
-      <h2 id="titolo-ultime" className="px-1 text-label text-grafite-tenue uppercase">Ultime misure</h2>
-      <ol className="relative pl-6 before:absolute before:top-4 before:bottom-4 before:left-[7px] before:w-0.5 before:bg-riga">
-        {ordinati.map(s => {
-          const data = ultime.get(s.id)
-          return (
-            <li key={s.id} className="relative">
-              <span
-                aria-hidden
-                className={cn('absolute top-[22px] -left-[22px] size-3 rounded-full shadow-[0_0_0_3px_var(--carta)]', data ? 'bg-inchiostro' : 'bg-riga-forte')}
-              />
-              <Link to={percorsoDataset(espId, new URLSearchParams({ s: s.id }))} className="flex min-h-14 items-center gap-3 py-2">
-                <IconaStrumento emoji={s.icona} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-[600] text-grafite">{s.nome}</span>
-                  <span className="font-mono text-label tabular-nums text-grafite-tenue">
-                    {data ? `ultima ${data.slice(8, 10)}/${data.slice(5, 7)} · ${quantoTempoFa(data, oggi)}` : 'mai misurato'}
-                  </span>
-                </span>
-                <ChevronRight aria-hidden className="size-5 shrink-0 text-grafite-tenue" />
-              </Link>
-            </li>
-          )
-        })}
-      </ol>
-    </section>
-  )
-}
-
-const VOCE = 'relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-2xl border border-riga bg-foglio px-1 py-3 text-center text-label font-[600] text-grafite transition-colors hover:border-riga-controllo active:bg-carta-ombra'
-
-/** Una sezione: l'emoji è l'icona scelta nella spec, solo decorativa (il nome la dice già). */
-function Voce({ to, icona, nome, className, children }: { to: string; icona: LucideIcon; nome: string; className?: string; children?: ReactNode }) {
-  return (
-    <Link to={to} className={cn(VOCE, className)}>
-      <IconaTonda icona={icona} />
-      <span>{nome}</span>
-      {children}
-    </Link>
-  )
 }
 
 /** Che cosa c'è da guardare in Oggi: quanti promemoria e quanti valori da sistemare. */
@@ -188,7 +65,7 @@ interface DaControllare { promemoria: number; valori: number }
  * data di rilievo scelta. Ciò che non è arrivato (in arrivo, o non riuscito) vale zero: la home non mostra un numero
  * finto né allarma per un errore di lettura (la pagina Oggi, se serve, lo dice). I promemoria spuntati o le note
  * eliminate con l'"Annulla" ancora aperto non si contano. Con la data di rilievo di oggi le misure sono la stessa query
- * della striscia: una sola lettura.
+ * del tasto Nuova misura: una sola lettura.
  */
 function useDaControllare(espId: string, config: ConfigEsperimento): DaControllare {
   const oggi = useOggi()
@@ -211,13 +88,13 @@ function descriviDaControllare({ promemoria, valori }: DaControllare): string {
 }
 
 /**
- * Il numerino su Oggi: un segno in attenzione velato con il totale (promemoria più valori da sistemare), e a chi non lo
- * vede (lettori di schermo) la frase intera. Mai solo colore: c'è il numero.
+ * Il numerino su Oggi: un segno in attenzione con il totale (promemoria più valori da sistemare), e a chi non lo vede
+ * (lettori di schermo) la frase intera. Mai solo colore: c'è il numero.
  */
 function NumerinoDaControllare({ da }: { da: DaControllare }) {
   return (
     <>
-      <span aria-hidden className="absolute top-1.5 right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-attenzione px-1 font-mono text-[11px] tabular-nums text-carta">{da.promemoria + da.valori}</span>
+      <span aria-hidden className="absolute top-3 right-3 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-attenzione px-1.5 font-mono text-[12px] tabular-nums text-carta">{da.promemoria + da.valori}</span>
       {/* Lo spazio tiene staccata la frase da "Oggi" nel nome del link. */}
       {' '}
       <span className="sr-only">{descriviDaControllare(da)}</span>
@@ -225,36 +102,81 @@ function NumerinoDaControllare({ da }: { da: DaControllare }) {
   )
 }
 
-/** Al posto di "Nuova misura" per un lettore: la tessera dice che si guarda soltanto (nessun inchiostro, non è un'azione). */
-function TesseraSoloLettura() {
+/** Il tasto grande: apre il pannello della misura e, con un giro a metà, dice a che punto è. */
+function TastoMisura({ espId, config, onClick }: { espId: string; config: ConfigEsperimento; onClick: () => void }) {
+  const giro = useGiroInCorso(espId, config)
   return (
-    <div className="flex min-h-14 flex-col justify-center gap-0.5 rounded-lg border border-white/30 px-4 py-3">
-      <span className="text-title text-white">{SOLO_LETTURA}</span>
-      <span className="text-sm text-white/80">Puoi guardare, esportare e duplicare l&apos;esperimento.</span>
-    </div>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onClick}
+      className="flex min-h-[104px] w-full items-center gap-3.5 rounded-[28px] bg-inchiostro px-5 py-4 text-left text-white transition-transform active:scale-[.97] active:bg-inchiostro-scuro motion-reduce:active:scale-100"
+    >
+      <Plus aria-hidden className="size-7 shrink-0" strokeWidth={2.5} />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-headline">Nuova misura</span>
+        {/* Lo spazio tiene staccato il giro dal titolo nel nome del tasto. */}
+        {giro && <>{' '}<span className="font-mono text-label tabular-nums">{giro}</span></>}
+      </span>
+    </button>
   )
 }
 
-/** La home dell'esperimento a configurazione caricata: riepilogo, "Nuova misura" e le icone delle sezioni. */
+/** La home dell'esperimento a configurazione caricata: lo stato, i tasti grandi e i loro pannelli. */
 function HomeCaricata({ espId, config }: { espId: string; config: ConfigEsperimento }) {
   const daControllare = useDaControllare(espId, config)
+  // Le date delle ultime misure si leggono già qui: i pannelli le trovano pronte, anche senza rete.
+  useUltimeMisure(espId)
   // Solo un lettore noto perde "Nuova misura": se il ruolo non si è potuto leggere il giro resta aperto (il database
   // rifiuta ciò che non è permesso).
   const { puoMisurare } = usePermessi(espId)
+  const { aperto, apri, chiudi } = usePannello<NomePannello>()
+
+  // La foto e il suo campo stanno qui e non nel pannello: chiudendosi lo smonterebbe, e la foto scelta andrebbe persa.
+  const carica = useCaricaFoto(espId)
+  const campoFoto = useRef<HTMLInputElement>(null)
+  function scattata(evento: ChangeEvent<HTMLInputElement>) {
+    const files = evento.target.files ? Array.from(evento.target.files) : []
+    // Svuotato subito: scegliere di nuovo la stessa foto deve far partire ancora l'evento.
+    evento.target.value = ''
+    carica.aggiungi(files)
+  }
+  function scatta() {
+    // Dentro il gesto del tocco: i telefoni aprono la fotocamera solo da qui.
+    campoFoto.current?.click()
+    chiudi()
+  }
 
   return (
     <>
-      <Fascia espId={espId} config={config} puoMisurare={puoMisurare} />
-      {/* Piante e Laboratorio stanno nella barra in basso; Esporta Excel e Impostazioni in Altro. */}
-      <nav aria-label="Sezioni" className="grid grid-cols-4 gap-2">
-        <Voce to={percorsoOggi(espId)} icona={CalendarDays} nome="Oggi">
-          {daControllare.promemoria + daControllare.valori > 0 && <NumerinoDaControllare da={daControllare} />}
-        </Voce>
-        <Voce to={percorsoDiario(espId)} icona={NotebookPen} nome="Diario" />
-        <Voce to={percorsoGalleria(espId)} icona={Camera} nome="Foto" />
-        <Voce to={percorsoDataset(espId)} icona={BarChart3} nome="Dataset" />
-      </nav>
-      <UltimeMisure espId={espId} config={config} />
+      <div className="flex flex-col gap-3">
+        <p className="text-grafite-tenue">{riepilogo(config)}</p>
+        {puoMisurare ? (
+          <TastoMisura espId={espId} config={config} onClick={() => apri('misura')} />
+        ) : (
+          // Un lettore guarda soltanto: una riga, non un tasto.
+          <p className="rounded-2xl border border-riga px-4 py-3 text-sm text-grafite-tenue">
+            <span className="block text-title text-grafite">{SOLO_LETTURA}</span>
+            Puoi guardare, esportare e duplicare l&apos;esperimento.
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-2.5">
+          <Tasto nome="Oggi" icona={CalendarDays} to={percorsoOggi(espId)}>
+            {daControllare.promemoria + daControllare.valori > 0 && <NumerinoDaControllare da={daControllare} />}
+          </Tasto>
+          <Tasto nome="Piante" icona={Leaf} to={percorsoPiante(espId)} />
+          <Tasto nome="Dati" icona={BarChart3} onClick={() => apri('dati')} />
+          <Tasto nome="Diario e foto" icona={NotebookPen} onClick={() => apri('diario')} />
+          <Tasto nome="Laboratorio" icona={FlaskConical} onClick={() => apri('laboratorio')} />
+          <Tasto nome="Altro" icona={MoreHorizontal} onClick={() => apri('altro')} />
+        </div>
+      </div>
+      <input ref={campoFoto} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} onChange={scattata} />
+      <StatoCaricamentoFoto carica={carica} />
+      <PannelliHome
+        espId={espId} config={config} puoMisurare={puoMisurare}
+        aperto={aperto} onApri={apri} onChiudi={chiudi} onScatta={scatta}
+      />
     </>
   )
 }
@@ -271,7 +193,7 @@ export function HomeEsperimento() {
   useLetturaInAnticipo(espId, dati, dataRilievo)
 
   return (
-    <AppShell titolo={dati?.esperimento.nome ?? 'Esperimento'} indietro="/" nav={espId}>
+    <AppShell titolo={dati?.esperimento.nome ?? 'Esperimento'} indietro="/">
       {dati === undefined ? (
         config.isError
           ? <ErroreConRiprova errore={config.error} onRiprova={() => void config.refetch()} />
