@@ -160,6 +160,60 @@ describe('AppShell', () => {
     expect(await screen.findByText('Elenco esperimenti')).toBeInTheDocument()
   })
 
+  it('un titolo lungo si scrive più piccolo, così le due righe stanno nella testata', () => {
+    mostra(<AppShell titolo="Hydrochar × Cuore di Bue"><p>Corpo</p></AppShell>)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-title', 'leading-tight')
+  })
+
+  it('un titolo corto resta grande', () => {
+    mostra(<AppShell titolo="Campo"><p>Corpo</p></AppShell>)
+    // Anche un titolo corto può andare a capo in una testata piena: due righe devono stare nei 56px.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-headline', 'leading-[1.1]')
+  })
+
+  describe('il tasto casa', () => {
+    function dentro(percorso: string, onUscita?: (evento: unknown, destinazione: string) => void) {
+      render(
+        <MemoryRouter initialEntries={[percorso]}>
+          <Routes>
+            <Route path="/esperimenti/:espId/oggi" element={<AppShell titolo="Oggi" indietro="/esperimenti/E/prima" onUscita={onUscita}><p>Corpo</p></AppShell>} />
+            <Route path="/esperimenti/:espId" element={<AppShell titolo="Home"><p>Sono la home</p></AppShell>} />
+            <Route path="*" element={<p>Altrove</p>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+    }
+    const casa = () => screen.queryByRole('link', { name: 'Home dell\'esperimento' })
+
+    it('dentro un esperimento porta alla sua home', async () => {
+      const utente = userEvent.setup({ delay: null })
+      dentro('/esperimenti/E/oggi')
+      expect(casa()).toHaveAttribute('href', '/esperimenti/E')
+      await utente.click(casa()!)
+      expect(await screen.findByText('Sono la home')).toBeInTheDocument()
+    })
+
+    it('sulla home non c\'è', () => {
+      dentro('/esperimenti/E')
+      expect(casa()).not.toBeInTheDocument()
+    })
+
+    it('fuori da un esperimento non c\'è', () => {
+      mostra(<AppShell titolo="Campo" indietro="/"><p>Corpo</p></AppShell>)
+      expect(casa()).not.toBeInTheDocument()
+    })
+
+    it('freccia e casa chiamano onUscita con la loro destinazione, e possono restare', async () => {
+      const utente = userEvent.setup({ delay: null })
+      const onUscita = vi.fn((evento: unknown) => (evento as Event).preventDefault())
+      dentro('/esperimenti/E/oggi', onUscita)
+      await utente.click(casa()!)
+      await utente.click(screen.getByRole('link', { name: 'Indietro' }))
+      expect(onUscita.mock.calls.map(c => (c as unknown[])[1])).toEqual(['/esperimenti/E', '/esperimenti/E/prima'])
+      expect(screen.getByText('Corpo')).toBeInTheDocument()
+    })
+  })
+
   it('senza `indietro` non c\'è la freccia', () => {
     mostra(<AppShell titolo="Campo"><p>Corpo</p></AppShell>)
     expect(screen.queryByRole('link', { name: 'Indietro' })).not.toBeInTheDocument()

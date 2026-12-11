@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -18,7 +18,12 @@ vi.mock('@/api/esperimenti', () => ({
 }))
 vi.mock('@/api/misure', () => ({
   misureDelGiorno: vi.fn(), misurePianta: vi.fn(), caricaMisura: vi.fn(), salvaMisura: vi.fn(), eliminaMisura: vi.fn(),
+  ultimaMisuraPerStrumento: vi.fn(),
 }))
+vi.mock('@/api/foto', () => ({
+  listaFoto: vi.fn(), urlFoto: vi.fn(), caricaFoto: vi.fn(), eliminaFoto: vi.fn(), aggiornaFoto: vi.fn(), VALIDITA_URL_SECONDI: 3600,
+}))
+vi.mock('@/lib/immagini', () => ({ dataDiScatto: vi.fn() }))
 vi.mock('@/api/note', () => ({
   listaNote: vi.fn(), salvaNota: vi.fn(), eliminaNota: vi.fn(), segnaFatto: vi.fn(),
 }))
@@ -26,7 +31,8 @@ vi.mock('@/api/note', () => ({
 import { useSessione } from '@/api/auth'
 import { sonoAdmin } from '@/api/inviti'
 import { caricaConfig } from '@/api/esperimenti'
-import { misureDelGiorno, misurePianta } from '@/api/misure'
+import { misureDelGiorno, misurePianta, ultimaMisuraPerStrumento } from '@/api/misure'
+import { caricaFoto } from '@/api/foto'
 import { listaNote } from '@/api/note'
 import { eliminaNotaConAnnulla } from '@/components/note/eliminaNotaConAnnulla'
 import { bozzaHydrochar } from '@/domain/modelli/hydrochar'
@@ -79,8 +85,8 @@ function misureSpad(quante: number): Misura[] {
 }
 
 function Posizione() {
-  const { pathname, search } = useLocation()
-  return <p data-testid="posizione">{pathname + search}</p>
+  const { pathname, search, state } = useLocation()
+  return <><p data-testid="posizione">{pathname + search}</p><p data-testid="stato">{JSON.stringify(state)}</p></>
 }
 
 function vaiAllaPagina() {
@@ -98,13 +104,23 @@ function vaiAllaPagina() {
   return client
 }
 
-const striscia = () => screen.getByRole('link', { name: /^Nuova misura/ })
+const striscia = () => screen.getByRole('button', { name: /^Nuova misura/ })
 /** Aspetta che la lettura delle misure sia partita e finita, così un "niente da mostrare" non è solo "non ancora". */
 async function misureLette() {
   await vi.waitFor(() => expect(misureDelGiorno).toHaveBeenCalled())
   await act(async () => { await new Promise(r => setTimeout(r, 20)) })
 }
-const aspettaLaHome = () => screen.findByRole('link', { name: /^Nuova misura/ })
+const aspettaLaHome = () => screen.findByRole('button', { name: /^Nuova misura/ })
+
+/** La home aperta e un suo tasto toccato: restituisce il pannello. */
+async function apriPannello(tasto: string | RegExp) {
+  const utente = userEvent.setup()
+  vaiAllaPagina()
+  await aspettaLaHome()
+  await utente.click(screen.getByRole('button', { name: tasto }))
+  return { utente, pannello: await screen.findByRole('dialog') }
+}
+const dove = () => screen.getByTestId('posizione').textContent
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -119,6 +135,8 @@ beforeEach(() => {
   vi.mocked(caricaConfig).mockResolvedValue(config)
   vi.mocked(misureDelGiorno).mockResolvedValue([])
   vi.mocked(listaNote).mockResolvedValue([])
+  vi.mocked(ultimaMisuraPerStrumento).mockResolvedValue(new Map())
+  vi.mocked(caricaFoto).mockResolvedValue(undefined as never)
 })
 
 afterEach(() => {
@@ -157,117 +175,168 @@ describe('HomeEsperimento: intestazione e riepilogo', () => {
     expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument()
   })
 
-  it('riassume piante, trattamenti e stato', async () => {
+  it('riassume piante e stato', async () => {
     vaiAllaPagina()
-    expect(await screen.findByText('56 piante · 8 trattamenti · in corso')).toBeInTheDocument()
+    expect(await screen.findByText('56 piante · in corso')).toBeInTheDocument()
   })
 
   it('dice "concluso" per un esperimento concluso', async () => {
     config.esperimento.stato = 'concluso'
     vaiAllaPagina()
-    expect(await screen.findByText('56 piante · 8 trattamenti · concluso')).toBeInTheDocument()
+    expect(await screen.findByText('56 piante · concluso')).toBeInTheDocument()
   })
 
-  it('accorda il singolare: 1 pianta, 1 trattamento', async () => {
+  it('accorda il singolare: 1 pianta', async () => {
     config.piante = config.piante.slice(0, 1)
     config.trattamenti = config.trattamenti.slice(0, 1)
     vaiAllaPagina()
-    expect(await screen.findByText('1 pianta · 1 trattamento · in corso')).toBeInTheDocument()
+    expect(await screen.findByText('1 pianta · in corso')).toBeInTheDocument()
   })
 })
 
-describe('HomeEsperimento: le sezioni', () => {
-  it('ha i quattro riquadri con il loro testo e il loro link', async () => {
+describe('HomeEsperimento: i tasti', () => {
+  it('ha il tasto grande e i sei tasti, in quest\'ordine', async () => {
     vaiAllaPagina()
     await aspettaLaHome()
-    const sezioni = screen.getByRole('navigation', { name: 'Sezioni' })
-    const voci: [string, string][] = [
-      ['Oggi', '/esperimenti/E/oggi'],
-      ['Diario', '/esperimenti/E/diario'],
-      ['Foto', '/esperimenti/E/foto'],
-      ['Dataset', '/esperimenti/E/dataset'],
-    ]
-    for (const [nome, href] of voci) {
-      expect(within(sezioni).getByRole('link', { name: nome })).toHaveAttribute('href', href)
+    const tasti = Array.from(screen.getByRole('main').querySelectorAll('a, button'))
+    expect(tasti.map(t => t.textContent)).toEqual([
+      'Nuova misura', 'Oggi', 'Piante', 'Dati', 'Diario e foto', 'Laboratorio', 'Altro',
+    ])
+    expect(screen.queryByRole('navigation', { name: 'Navigazione esperimento' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Ultime misure')).not.toBeInTheDocument()
+  })
+
+  it('Oggi e Piante aprono la pagina; gli altri un pannello', async () => {
+    vaiAllaPagina()
+    await aspettaLaHome()
+    expect(screen.getByRole('link', { name: 'Oggi' })).toHaveAttribute('href', '/esperimenti/E/oggi')
+    expect(screen.getByRole('link', { name: 'Piante' })).toHaveAttribute('href', '/esperimenti/E/piante')
+    for (const nome of [/^Nuova misura/, 'Dati', 'Diario e foto', 'Laboratorio', 'Altro']) {
+      expect(screen.getByRole('button', { name: nome })).toHaveAttribute('aria-haspopup', 'dialog')
     }
   })
 
-  it('mostra le icone di ogni riquadro senza leggerle come testo', async () => {
+  it('le icone dei tasti non si leggono come testo', async () => {
     vaiAllaPagina()
     await aspettaLaHome()
-    for (const nome of ['Oggi', 'Dataset', 'Diario', 'Foto']) {
-      const voce = screen.getByRole('link', { name: nome })
-      // Un'icona Lucide in un cerchio, nascosta ai lettori di schermo.
-      expect(voce.querySelector('[aria-hidden] svg, svg[aria-hidden]')).not.toBeNull()
+    for (const svg of screen.getByRole('main').querySelectorAll('svg')) {
+      expect(svg.closest('[aria-hidden="true"]')).not.toBeNull()
     }
   })
 
-  it('Piante, Laboratorio e Altro stanno nella barra in basso; Impostazioni è dentro Altro', async () => {
-    vaiAllaPagina()
-    await aspettaLaHome()
-    const barra = screen.getByRole('navigation', { name: 'Navigazione esperimento' })
-    expect(within(barra).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/esperimenti/E')
-    expect(within(barra).getByRole('link', { name: 'Piante' })).toHaveAttribute('href', '/esperimenti/E/piante')
-    expect(within(barra).getByRole('link', { name: 'Laboratorio' })).toHaveAttribute('href', '/esperimenti/E/laboratorio')
-    expect(within(barra).queryByRole('link', { name: 'Dataset' })).not.toBeInTheDocument()
-    expect(within(barra).getByRole('link', { name: 'Altro' })).toHaveAttribute('href', '/esperimenti/E/altro')
-    expect(screen.queryByRole('link', { name: 'Impostazioni' })).not.toBeInTheDocument()
-  })
-
-  it('senza valori da controllare non ha il numerino su Oggi, né la Mappa', async () => {
+  it('senza valori da controllare non ha il numerino su Oggi', async () => {
     vaiAllaPagina()
     await aspettaLaHome()
     await misureLette()
     expect(screen.getByRole('link', { name: 'Oggi' })).toHaveTextContent(/^Oggi$/)
-    expect(screen.queryByRole('link', { name: /Mappa/ })).not.toBeInTheDocument()
-  })
-
-  it('un tocco su una voce porta alla sua pagina', async () => {
-    const utente = userEvent.setup()
-    vaiAllaPagina()
-    await aspettaLaHome()
-    await utente.click(within(screen.getByRole('navigation', { name: 'Sezioni' })).getByRole('link', { name: 'Dataset' }))
-    expect(screen.getByTestId('posizione')).toHaveTextContent('/esperimenti/E/dataset')
   })
 })
 
-describe('HomeEsperimento: la striscia Nuova misura', () => {
-  it('è un link a /misura', async () => {
-    vaiAllaPagina()
-    await aspettaLaHome()
-    expect(striscia()).toHaveAttribute('href', '/esperimenti/E/misura')
+describe('HomeEsperimento: i pannelli', () => {
+  it('Dati ha Grafici, Ultime misure ed Esporta Excel', async () => {
+    const { pannello } = await apriPannello('Dati')
+    expect(pannello).toHaveAccessibleName('Dati')
+    expect(within(pannello).getByRole('link', { name: 'Grafici' })).toHaveAttribute('href', '/esperimenti/E/dataset')
+    expect(within(pannello).getByRole('button', { name: 'Ultime misure' })).toBeInTheDocument()
+    expect(within(pannello).getByRole('link', { name: 'Esporta Excel' })).toHaveAttribute('href', '/esperimenti/E/esporta')
   })
 
+  it('Ultime misure ordina dalla più recente e porta al grafico dello strumento', async () => {
+    vi.mocked(ultimaMisuraPerStrumento).mockResolvedValue(new Map([
+      [strumento('Metro').id, OGGI], [strumento('SPAD').id, IERI],
+    ]))
+    const { utente, pannello } = await apriPannello('Dati')
+    await utente.click(within(pannello).getByRole('button', { name: 'Ultime misure' }))
+    const elenco = await screen.findByRole('list', { name: 'Ultime misure' })
+    const righe = within(elenco).getAllByRole('link')
+    expect(righe[0]).toHaveTextContent('Metroultima 28/10 · oggi')
+    expect(righe[1]).toHaveTextContent('SPADultima 27/10 · ieri')
+    expect(righe.at(-1)).toHaveTextContent('mai misurato')
+    expect(righe[0]).toHaveAttribute('href', `/esperimenti/E/dataset?s=${strumento('Metro').id}`)
+  })
+
+  it('Ultime misure senza date lette mostra Caricamento, senza dati finti', async () => {
+    vi.mocked(ultimaMisuraPerStrumento).mockReturnValue(new Promise(() => {}))
+    const { utente, pannello } = await apriPannello('Dati')
+    await utente.click(within(pannello).getByRole('button', { name: 'Ultime misure' }))
+    expect(await screen.findByText('Caricamento…')).toBeInTheDocument()
+    expect(screen.queryByText('mai misurato')).not.toBeInTheDocument()
+  })
+
+  it('Diario e foto: "Nuova nota" porta al Diario con una nota nuova', async () => {
+    const { utente, pannello } = await apriPannello('Diario e foto')
+    expect(within(pannello).getByRole('link', { name: 'Diario' })).toHaveAttribute('href', '/esperimenti/E/diario')
+    expect(within(pannello).getByRole('link', { name: 'Galleria' })).toHaveAttribute('href', '/esperimenti/E/foto')
+    await utente.click(within(pannello).getByRole('link', { name: 'Nuova nota' }))
+    expect(dove()).toBe('/esperimenti/E/diario')
+    expect(JSON.parse(screen.getByTestId('stato').textContent!)).toEqual({ nuova: true })
+  })
+
+  it('"Scatta una foto" apre la fotocamera, chiude il pannello e la foto si carica', async () => {
+    const scatto = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+    const { utente, pannello } = await apriPannello('Diario e foto')
+    await utente.click(within(pannello).getByRole('button', { name: 'Scatta una foto' }))
+    expect(scatto).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const campo = document.querySelector('input[type="file"][capture]')!
+    fireEvent.change(campo, { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } })
+    await waitFor(() => expect(caricaFoto).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(caricaFoto).mock.calls[0][0]).toBe('E')
+    scatto.mockRestore()
+  })
+
+  it('Laboratorio ha Pesatura e Taratura', async () => {
+    const { pannello } = await apriPannello('Laboratorio')
+    expect(within(pannello).getByRole('link', { name: 'Pesatura' })).toHaveAttribute('href', '/esperimenti/E/laboratorio/pesatura')
+    expect(within(pannello).getByRole('link', { name: 'Taratura e stress idrico' })).toHaveAttribute('href', '/esperimenti/E/laboratorio/taratura')
+  })
+
+  it('Altro ha Impostazioni e Catalogo strumenti', async () => {
+    const { pannello } = await apriPannello('Altro')
+    expect(within(pannello).getByRole('link', { name: 'Impostazioni' })).toHaveAttribute('href', '/esperimenti/E/impostazioni')
+    expect(within(pannello).getByRole('link', { name: 'Catalogo strumenti' })).toHaveAttribute('href', '/catalogo')
+  })
+
+  it('Nuova misura apre il pannello con data, ordine e strumenti; SPAD porta alla mappa', async () => {
+    const { utente, pannello } = await apriPannello(/^Nuova misura/)
+    expect(pannello).toHaveAccessibleName('Nuova misura')
+    expect(within(pannello).getByLabelText('Data di rilievo')).toBeInTheDocument()
+    expect(within(pannello).getByRole('button', { name: /^Ordine:/ })).toBeInTheDocument()
+    await utente.click(within(pannello).getByRole('button', { name: 'SPAD' }))
+    expect(dove()).toBe(`/esperimenti/E/misura/${strumento('SPAD').id}`)
+  })
+
+  it('"Riprendi dalla pianta 35" va dritto alla pianta', async () => {
+    useCampoStore.getState().setStrumento('E', strumento('SPAD').id)
+    vi.mocked(misureDelGiorno).mockResolvedValue(misureSpad(34))
+    const { utente, pannello } = await apriPannello(/^Nuova misura/)
+    await utente.click(await within(pannello).findByRole('button', { name: 'Riprendi dalla pianta 35' }))
+    expect(dove()).toBe(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(35)}`)
+  })
+})
+
+describe('HomeEsperimento: il giro sul tasto Nuova misura', () => {
   it('senza uno strumento scelto ha solo il titolo', async () => {
     vaiAllaPagina()
     await aspettaLaHome()
     expect(striscia()).toHaveAccessibleName('Nuova misura')
-    expect(screen.queryByText(/in corso ·/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/, \d+ di 56/)).not.toBeInTheDocument()
   })
 
-  it('con uno strumento a metà giro dice "SPAD in corso · 34/56"', async () => {
+  it('con uno strumento a metà giro dice "SPAD, 34 di 56"', async () => {
     useCampoStore.getState().setStrumento('E', strumento('SPAD').id)
     vi.mocked(misureDelGiorno).mockResolvedValue(misureSpad(34))
     vaiAllaPagina()
-    expect(await within(await aspettaLaHome()).findByText(/SPAD in corso · 34\/56/)).toBeInTheDocument()
-    expect(striscia()).toHaveTextContent('SPAD in corso · 34/56')
+    expect(await within(await aspettaLaHome()).findByText('SPAD, 34 di 56')).toBeInTheDocument()
+    expect(striscia()).toHaveTextContent('SPAD, 34 di 56')
     expect(misureDelGiorno).toHaveBeenCalledWith('E', OGGI)
-  })
-
-  it('l\'icona dello strumento non entra nel nome accessibile della striscia', async () => {
-    useCampoStore.getState().setStrumento('E', strumento('SPAD').id)
-    vi.mocked(misureDelGiorno).mockResolvedValue(misureSpad(34))
-    vaiAllaPagina()
-    await within(await aspettaLaHome()).findByText(/SPAD in corso · 34\/56/)
-    expect(striscia().querySelector('[aria-hidden] svg, svg[aria-hidden]')).not.toBeNull()
-    expect(striscia()).toHaveAccessibleName(/^Nuova misura ?SPAD in corso · 34\/56$/)
   })
 
   it('dopo una prima lettura riuscita, una rilettura che fallisce lascia il progresso', async () => {
     useCampoStore.getState().setStrumento('E', strumento('SPAD').id)
     vi.mocked(misureDelGiorno).mockResolvedValueOnce(misureSpad(34)).mockRejectedValue(new TypeError('Failed to fetch'))
     const client = vaiAllaPagina()
-    expect(await within(await aspettaLaHome()).findByText(/SPAD in corso · 34\/56/)).toBeInTheDocument()
+    expect(await within(await aspettaLaHome()).findByText('SPAD, 34 di 56')).toBeInTheDocument()
 
     await act(async () => {
       await client.refetchQueries({ queryKey: ['misure'] })
@@ -276,7 +345,7 @@ describe('HomeEsperimento: la striscia Nuova misura', () => {
     })
 
     expect(misureDelGiorno).toHaveBeenCalledTimes(2)
-    expect(striscia()).toHaveTextContent('SPAD in corso · 34/56')
+    expect(striscia()).toHaveTextContent('SPAD, 34 di 56')
   })
 
   it('senza uno strumento nello store la striscia non usa le misure della data di rilievo (le legge solo la lettura in anticipo del giro)', async () => {
@@ -296,7 +365,7 @@ describe('HomeEsperimento: la striscia Nuova misura', () => {
     useCampoStore.getState().setData('E', IERI)
     vi.mocked(misureDelGiorno).mockImplementation(async (_e, data) => (data === IERI ? misureSpad(10).map(m => ({ ...m, data_rilievo: IERI })) : []))
     vaiAllaPagina()
-    expect(await within(await aspettaLaHome()).findByText(/SPAD in corso · 10\/56/)).toBeInTheDocument()
+    expect(await within(await aspettaLaHome()).findByText(/SPAD, 10 di 56/)).toBeInTheDocument()
     expect(misureDelGiorno).toHaveBeenCalledWith('E', IERI)
   })
 
@@ -305,7 +374,7 @@ describe('HomeEsperimento: la striscia Nuova misura', () => {
     useCampoStore.getState().setStrumento('E', strumento('Termometro').id)
     vi.mocked(misureDelGiorno).mockResolvedValue([misuraParziale(1, 'Termometro')])
     vaiAllaPagina()
-    expect(await within(await aspettaLaHome()).findByText(/Termometro in corso · 0\/56/)).toBeInTheDocument()
+    expect(await within(await aspettaLaHome()).findByText(/Termometro, 0 di 56/)).toBeInTheDocument()
   })
 
   it('senza nessuna pianta toccata ha solo il titolo', async () => {
@@ -351,7 +420,7 @@ describe('HomeEsperimento: la striscia Nuova misura', () => {
     await aspettaLaHome()
     await vi.waitFor(() => expect(misureDelGiorno).toHaveBeenCalled())
     expect(striscia()).toHaveAccessibleName('Nuova misura')
-    expect(screen.queryByText(/in corso ·/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/, \d+ di 56/)).not.toBeInTheDocument()
   })
 
   it('se la lettura delle misure fallisce ha solo il titolo e nessun errore in home', async () => {
@@ -552,7 +621,7 @@ describe('HomeEsperimento: caricamento ed errori', () => {
     vi.mocked(caricaConfig).mockReturnValue(new Promise(() => {}))
     vaiAllaPagina()
     expect(screen.getByRole('status')).toHaveTextContent('Caricamento…')
-    expect(screen.queryByRole('link', { name: /^Nuova misura/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Nuova misura/ })).not.toBeInTheDocument()
     expect(misureDelGiorno).not.toHaveBeenCalledWith('E', OGGI)
   })
 
@@ -571,6 +640,6 @@ describe('HomeEsperimento: caricamento ed errori', () => {
     vaiAllaPagina()
     expect(await screen.findByRole('alert')).toHaveTextContent('Esperimento non trovato')
     expect(screen.getByRole('link', { name: 'I miei esperimenti' })).toHaveAttribute('href', '/')
-    expect(screen.queryByRole('link', { name: /^Nuova misura/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Nuova misura/ })).not.toBeInTheDocument()
   })
 })

@@ -21,6 +21,7 @@ import { Taratura } from '@/pages/taratura/Taratura'
 import { HomeEsperimento } from '@/pages/HomeEsperimento'
 import { Impostazioni } from '@/pages/impostazioni/IndiceImpostazioni'
 import { ImpostazioniSezione } from '@/pages/impostazioni/PaginaSezione'
+import { MappaGiro } from '@/pages/MappaGiro'
 import { MisuraPianta } from '@/pages/MisuraPianta'
 import { ModificaMisura } from '@/pages/ModificaMisura'
 import { NuovoEsperimento } from '@/pages/NuovoEsperimento'
@@ -41,6 +42,7 @@ export function AppRoutes() {
         <Route path="/esperimenti/nuovo" element={<NuovoEsperimento />} />
         <Route path="/esperimenti/:espId" element={<HomeEsperimento />} />
         <Route path="/esperimenti/:espId/misura" element={<SceltaStrumento />} />
+        <Route path="/esperimenti/:espId/misura/:strumentoId" element={<MappaGiro />} />
         {/* "fine" è un segmento fisso: vince sempre su `:piantaId` (e gli id delle piante sono uuid). */}
         <Route path="/esperimenti/:espId/misura/:strumentoId/fine" element={<FineGiro />} />
         <Route path="/esperimenti/:espId/misura/:strumentoId/:piantaId" element={<MisuraPianta />} />

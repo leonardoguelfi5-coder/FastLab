@@ -57,7 +57,7 @@ function DialogContent({
         className={cn(
           "fixed z-50 grid gap-5 bg-foglio p-5 text-base text-grafite shadow-dialogo duration-200 ease-out-quint outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
           posizione === "basso"
-            ? "inset-x-0 bottom-0 max-h-[85dvh] w-full content-start overflow-y-auto rounded-t-lg pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2"
+            ? "inset-x-0 bottom-0 max-h-[85dvh] w-full content-start overflow-y-auto rounded-t-3xl pb-[max(1.25rem,env(safe-area-inset-bottom))] data-open:slide-in-from-bottom data-closed:slide-out-to-bottom sm:inset-x-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2"
             : "top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg sm:max-w-sm",
           className
         )}

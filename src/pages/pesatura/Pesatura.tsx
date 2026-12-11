@@ -57,7 +57,7 @@ export function Pesatura() {
   const completate = voci.filter(v => v.completata)
 
   return (
-    <AppShell titolo="Pesatura" indietro={percorsoLaboratorio(espId)} nav={espId}>
+    <AppShell titolo="Pesatura" indietro={percorsoLaboratorio(espId)}>
       <div className="flex flex-col gap-8">
         {senzaRete && (
           <p role="status" className="flex items-start gap-2 text-base text-grafite-tenue">

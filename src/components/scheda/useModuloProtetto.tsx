@@ -13,7 +13,7 @@ import type { StatoModulo } from './ModuloOggi'
  * - `oggi`: il giorno di `useOggi`, con la regola di mezzanotte già applicata;
  * - `conferma(azione)`: esegue l'azione, chiedendo prima se scartare i valori non salvati;
  * - `onModifiche`: da passare al riquadro, che dice così se il modulo è cambiato e come scartarlo;
- * - `onIndietro(percorso)`: il gestore della freccia indietro di `AppShell`, che passa dalla conferma;
+ * - `onUscita`: il gestore di freccia e casa di `AppShell`, che passa dalla conferma;
  * - `dialogo`: la richiesta di conferma, da mettere nella pagina.
  */
 export function useModuloProtetto(espId: string) {
@@ -56,10 +56,10 @@ export function useModuloProtetto(espId: string) {
     azione?.esegui()
   }
 
-  const onIndietro = (percorso: string) => (evento: MouseEvent<HTMLAnchorElement>) => {
+  const onUscita = (evento: MouseEvent<HTMLAnchorElement>, destinazione: string) => {
     if (!modulo.current?.modificato) return
     evento.preventDefault()
-    setInAttesa({ esegui: () => navigate(percorso) })
+    setInAttesa({ esegui: () => navigate(destinazione) })
   }
 
   const dialogo = (
@@ -74,5 +74,5 @@ export function useModuloProtetto(espId: string) {
     />
   )
 
-  return { oggi, conferma, onModifiche, onIndietro, dialogo }
+  return { oggi, conferma, onModifiche, onUscita, dialogo }
 }

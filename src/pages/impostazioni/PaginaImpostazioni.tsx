@@ -56,7 +56,7 @@ export function PaginaImpostazioni({ espId, indietro = percorsoImpostazioni(espI
 
   const dati = config.data
   return (
-    <AppShell titolo="Impostazioni" indietro={indietro} onIndietro={evento => esci(evento, indietro)}>
+    <AppShell titolo="Impostazioni" indietro={indietro} onUscita={esci}>
       {dati === undefined ? (
         config.isError
           ? <ErroreConRiprova errore={config.error} onRiprova={() => void config.refetch()} />

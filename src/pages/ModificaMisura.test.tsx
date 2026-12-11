@@ -752,6 +752,27 @@ describe('ModificaMisura: uscita con modifiche non salvate', () => {
     expect(salvaMisura).not.toHaveBeenCalled()
   })
 
+  it('la casa senza modifiche porta subito alla home', async () => {
+    const utente = userEvent.setup()
+    apri()
+    await pronta()
+    await utente.click(screen.getByRole('link', { name: 'Home dell\'esperimento' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(posizione()).toBe('/esperimenti/E')
+  })
+
+  it('la casa con valori cambiati chiede prima; "Scarta" porta alla home', async () => {
+    const utente = userEvent.setup()
+    apri()
+    await pronta()
+    await utente.type(campo('Temp aria'), '1')
+    await utente.click(screen.getByRole('link', { name: 'Home dell\'esperimento' }))
+    expect(posizione()).toBe(`/esperimenti/E/misure/${m.id}`)
+    await utente.click(within(await dialogo('Scartare i valori non salvati?')).getByRole('button', { name: 'Scarta' }))
+    await waitFor(() => expect(posizione()).toBe('/esperimenti/E'))
+    expect(salvaMisura).not.toHaveBeenCalled()
+  })
+
   it('anche la sola data cambiata conta come modifica', async () => {
     const utente = userEvent.setup()
     apri()

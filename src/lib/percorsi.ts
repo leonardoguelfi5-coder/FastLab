@@ -17,6 +17,9 @@ export const percorsoHome = (espId: string) => `/esperimenti/${parte(espId)}`
 /** Da qui si fa una nuova misura: la scelta dello strumento. */
 export const percorsoNuovaMisura = (espId: string) => `${percorsoHome(espId)}/misura`
 
+/** La mappa delle piante di un giro: si apre scelto lo strumento. */
+export const percorsoMappaGiro = (espId: string, strumentoId: string) => `${percorsoNuovaMisura(espId)}/${parte(strumentoId)}`
+
 /** La misura di una pianta con uno strumento, nel giro sequenziale. */
 export const percorsoMisuraPianta = (espId: string, strumentoId: string, piantaId: string) =>
   `${percorsoNuovaMisura(espId)}/${parte(strumentoId)}/${parte(piantaId)}`
@@ -52,6 +55,8 @@ export interface ArrivoDiario {
   apriNota?: string
   /** Apre una nota nuova già collegata a questa pianta (dalla scheda della pianta). */
   nuovaPerPianta?: string
+  /** Apre una nota nuova, non collegata a niente (dal pannello della home). */
+  nuova?: boolean
   /** Dove tornare dopo il salvataggio o l'annullamento della nota nuova (la scheda da cui si è partiti). */
   ritorno?: string
 }
@@ -62,18 +67,19 @@ export interface ArrivoDiario {
  */
 export function leggiArrivoDiario(stato: unknown, espId: string): ArrivoDiario {
   if (typeof stato !== 'object' || stato === null) return {}
-  const { apriNota, nuovaPerPianta, ritorno } = stato as Record<string, unknown>
+  const { apriNota, nuovaPerPianta, nuova, ritorno } = stato as Record<string, unknown>
   const arrivo: ArrivoDiario = {}
   if (typeof apriNota === 'string') arrivo.apriNota = apriNota
+  if (nuova === true) arrivo.nuova = true
   if (typeof nuovaPerPianta === 'string') arrivo.nuovaPerPianta = nuovaPerPianta
   if (typeof ritorno === 'string' && ritorno.startsWith(`${percorsoHome(espId)}/`)) arrivo.ritorno = ritorno
   return arrivo
 }
 
-/** La galleria delle foto dell'esperimento. */
-/** La pagina Altro: le sezioni che non stanno nella barra in basso. */
+/** La pagina Altro: ciò che serve di rado, le stesse voci del pannello della home. */
 export const percorsoAltro = (espId: string) => `${percorsoHome(espId)}/altro`
 
+/** La galleria delle foto dell'esperimento. */
 export const percorsoGalleria = (espId: string) => `${percorsoHome(espId)}/foto`
 
 /** Elenco delle piante di un esperimento. */

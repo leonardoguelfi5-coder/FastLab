@@ -72,6 +72,18 @@ describe('IndicatoreCoda', () => {
     expect(screen.getByRole('button', { name: '3 misure da inviare' })).toBeInTheDocument()
   })
 
+  it('su un telefono stretto resta solo il numero accanto all\'icona, per lasciare posto al titolo', () => {
+    // jsdom non applica le larghezze: si controlla che le parole siano tutte dentro ciò che si nasconde.
+    const sempreVisibile = (pulsante: HTMLElement) => {
+      const copia = pulsante.cloneNode(true) as HTMLElement
+      copia.querySelectorAll('[class~="max-[400px]:hidden"]').forEach(e => e.remove())
+      return copia.textContent?.trim()
+    }
+    mostra()
+    act(() => { metti('m1', '35') })
+    expect(sempreVisibile(screen.getByRole('button', { name: '1 misura da inviare' }))).toBe('1')
+  })
+
   it('non mostra le voci di un altro utente', () => {
     accoda('u2', 'E', misura('m9'), { etichetta: '9', strumento: 'SPAD', sulServer: false })
     mostra()
@@ -84,7 +96,7 @@ describe('IndicatoreCoda', () => {
     rifiuta('m1', 'La pianta non c\'è più nell\'esperimento.')
     mostra()
     const pulsante = screen.getByRole('button', { name: '1 non inviata · 1 misura da inviare' })
-    expect(within(pulsante).getByText('1 non inviata')).toHaveClass('text-errore')
+    expect(within(pulsante).getByText('non inviata').parentElement).toHaveClass('text-errore')
   })
 
   it('apre il pannello: una riga per misura con pianta, strumento e ora, e il motivo delle rifiutate', async () => {

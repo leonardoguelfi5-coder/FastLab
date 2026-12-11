@@ -5,7 +5,7 @@
  */
 
 /** Quanto dura l'animazione d'ingresso, dall'inizio della pagina (index.html). */
-export const DURATA_MINIMA_MS = 2000
+export const DURATA_MINIMA_MS = 1000
 /** Con `prefers-reduced-motion`: il marchio fermo, giusto il tempo di riconoscerlo. */
 export const DURATA_MINIMA_RIDOTTA_MS = 600
 /** La dissolvenza d'uscita (la transizione di `#splash` in index.html), con un po' di margine. */

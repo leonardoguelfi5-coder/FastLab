@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 /*
- * FastLab, "Il quaderno di campo" in versione scura verde (restyling 2026-11). I caratteri Atkinson Hyperlegible Next (testo) e Mono (dati) si importano in main.tsx:
+ * FastLab, "Il quaderno di campo" su bianco, verde per le azioni (restyling 2026-12). I caratteri Atkinson Hyperlegible Next (testo) e Mono (dati) si importano in main.tsx:
  * importati da qui, dentro Tailwind, i percorsi relativi dei file .woff2 non si risolverebbero.
  * Solo tema chiaro: nessun elemento ha la classe .dark, quindi le varianti dark: dei componenti
  * non si attivano mai, nemmeno con il sistema operativo in modalità scura.
@@ -13,43 +13,48 @@
 /* ── Token ─────────────────────────────────────────────────────────────── */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* Carta e linee */
-  --carta: #0f2523;
-  --foglio: #17352f;
-  --carta-ombra: #1f4039;
-  --riga: #27463f;
-  --riga-forte: #3d5d56;
+  --carta: #ffffff;
+  --foglio: #ffffff;
+  --carta-ombra: #f4f5f6;
+  --riga: #e6e9ea;
+  --riga-forte: #c9d1ce;
   /*
    * Bordo a riposo di campi, select, caselle, interruttori e pulsanti secondari: l'unico tono di linea che
-   * arriva a 3:1 (3.8:1 su carta, 3.9:1 su foglio, 3.5:1 su carta ombra), come chiede WCAG per i controlli.
+   * arriva a 3:1 (3.7:1 su carta e foglio, 3.4:1 su carta ombra), come chiede WCAG per i controlli.
    * Al passaggio questi bordi scuriscono a grafite tenue; riga e riga forte restano per i separatori.
    */
-  --riga-controllo: #67877f;
+  --riga-controllo: #788884;
 
   /* Testo */
-  --grafite: #f2f7f5;
-  --grafite-tenue: #a9bfb8;
+  --grafite: #17211e;
+  --grafite-tenue: #52615c;
 
   /* L'unico inchiostro: ciò che si tocca o che è scelto */
-  --inchiostro: #4fe0a8;
-  --inchiostro-scuro: #3cc994;
-  --inchiostro-velato: #1d4a3f;
+  --inchiostro: #0f7a5e;
+  --inchiostro-scuro: #0b6650;
+  --inchiostro-velato: #e6f4ee;
 
   /* Stati */
-  --registrato: #7ff0b8;
-  --registrato-velato: #1b4436;
-  --attenzione: #ffc46b;
-  --attenzione-velato: #3d3520;
-  --errore: #ff8a7a;
-  --errore-scuro: #ff6f5c;
-  --errore-velato: #45282a;
+  --registrato: #0f7a5e;
+  --registrato-velato: #e6f4ee;
+  --attenzione: #8a5a00;
+  --attenzione-velato: #fdf3df;
+  --errore: #b42318;
+  --errore-scuro: #912018;
+  --errore-velato: #fdecea;
+
+  /* Le icone dei toast: il toast è scuro (grafite), quindi toni chiari e accesi */
+  --toast-salvato: #4fe0a8;
+  --toast-attenzione: #ffc46b;
+  --toast-errore: #ff8a7a;
 
   /* Solo per ciò che galleggia */
-  --ombra-galleggiante: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
-  --ombra-dialogo: 0 2px 6px rgb(0 0 0 / 0.35), 0 20px 48px rgb(0 0 0 / 0.5);
-  --velo: rgb(3 12 11 / 0.6);
+  --ombra-galleggiante: 0 1px 2px rgb(10 20 17 / 0.08), 0 8px 24px rgb(10 20 17 / 0.14);
+  --ombra-dialogo: 0 2px 6px rgb(10 20 17 / 0.1), 0 20px 48px rgb(10 20 17 / 0.2);
+  --velo: rgb(10 20 17 / 0.35);
 
   /* La fascia verde in testa alla home dell'esperimento */
   --fascia: #0f7a5e;
@@ -312,22 +317,22 @@
 
 /*
  * Verde negato: un toast di successo qualsiasi ("Messaggio copiato.") resta neutro, ✓ in foglio. Il ✓ in
- * registrato velato è solo per l'esito "salvato" delle misure, con la classe data da toastSalvato()
+ * verde chiaro è solo per l'esito "salvato" delle misure, con la classe data da toastSalvato()
  * (src/lib/toastSalvato.ts).
  */
 [data-sonner-toaster] [data-sonner-toast].toast-salvato [data-icon] {
-  color: var(--registrato-velato);
+  color: var(--toast-salvato);
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] {
-  color: var(--attenzione-velato);
+  color: var(--toast-attenzione);
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
-  color: var(--errore-velato);
+  color: var(--toast-errore);
 }
 
-/* ── Restyling scuro verde: titoli e numeri grandi in Space Grotesk ─────── */
+/* ── Restyling 2026-11: titoli e numeri grandi in Space Grotesk ─────── */
 .text-headline,
 .text-numero,
 .text-gigante,

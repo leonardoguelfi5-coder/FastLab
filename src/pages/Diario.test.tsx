@@ -662,6 +662,10 @@ describe('Diario: uscire mentre si salva', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByTestId('posizione')).toHaveTextContent('/esperimenti/E/diario')
     expect(Object.keys(localStorage).filter(k => k.startsWith('fastlab-bozza:nota:E:'))).toHaveLength(1)
+    // Nemmeno la casa porta via mentre il salvataggio è in viaggio.
+    await utente.click(screen.getByRole('link', { name: 'Home dell\'esperimento' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('posizione')).toHaveTextContent('/esperimenti/E/diario')
     await act(async () => finisci())
   })
 
@@ -773,6 +777,16 @@ describe('Diario: uscire con modifiche', () => {
     await utente.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Scarta' }))
     expect(screen.getByTestId('posizione')).toHaveTextContent('/esperimenti/E')
     expect(screen.getByTestId('posizione')).not.toHaveTextContent('diario')
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('la casa con modifiche chiede prima; "Scarta" porta alla home anche arrivando da una scheda', async () => {
+    const { utente } = apri({ nuovaPerPianta: idPianta('35'), ritorno: `/esperimenti/E/piante/${idPianta('35')}` })
+    await utente.type(await screen.findByLabelText('Nota'), 'Qualcosa')
+    await utente.click(screen.getByRole('link', { name: 'Home dell\'esperimento' }))
+    expect(screen.getByTestId('posizione')).toHaveTextContent('/esperimenti/E/diario')
+    await utente.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Scarta' }))
+    expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/esperimenti\/E$/)
     expect(localStorage.length).toBe(0)
   })
 
@@ -987,6 +1001,26 @@ describe('Diario: l\'arrivo da Oggi e dalla scheda della pianta', () => {
     expect(await screen.findByLabelText('Nota')).toHaveValue('Scritta prima')
     expect(scelta('Trattamenti')).toBeChecked()
     expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('vecchia'))!)!).stato.testo).toBe('Scritta prima')
+  })
+
+  it('arrivando con «nuova» apre una nota nuova vuota, senza nulla da scartare', async () => {
+    apri({ nuova: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nuova nota' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nota')).toHaveValue('')
+    expect(salva()).toBeDisabled()
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('con una bozza a metà «nuova» riprende la bozza, non ne apre un\'altra', async () => {
+    scriviBozzaNota('E', { id: 'vecchia', esistente: false, stato: { ...statoVuoto(oggiLocale()), testo: 'Scritta prima' } })
+    apri({ nuova: true })
+    expect(await screen.findByLabelText('Nota')).toHaveValue('Scritta prima')
+  })
+
+  it('la richiesta di una nota nuova si consuma: ricaricando non riapre l\'editor', async () => {
+    apri({ nuova: true })
+    await screen.findByLabelText('Nota')
+    await waitFor(() => expect(JSON.parse(screen.getByTestId('stato').textContent!)).toBeNull())
   })
 
   it('una pianta che non c\'è più si ignora: si vede l\'elenco', async () => {

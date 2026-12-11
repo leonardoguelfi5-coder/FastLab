@@ -281,7 +281,7 @@ describe('SceltaStrumento: la riga secondaria', () => {
     expect(screen.queryByText(/oggi|ultima volta|mai misurato|fatto/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(1)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('SPAD').id}$`))
   })
 
   it('se le ultime date non arrivano la pagina si usa lo stesso: restano i progressi di oggi, senza "mai misurato"', async () => {
@@ -295,7 +295,7 @@ describe('SceltaStrumento: la riga secondaria', () => {
     expect(screen.queryByText(/ultima volta|mai misurato/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await utente.click(riga('Metro'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('Metro').id}/${idPianta(1)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('Metro').id}$`))
   })
 })
 
@@ -396,7 +396,7 @@ describe('SceltaStrumento: la scelta', () => {
     vaiAllaPagina()
     await aspettaElenco()
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(1)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('SPAD').id}$`))
     expect(useCampoStore.getState().dati('E', OGGI).strumentoId).toBe(strumento('SPAD').id)
   })
 
@@ -406,7 +406,7 @@ describe('SceltaStrumento: la scelta', () => {
     vaiAllaPagina()
     await within(await aspettaElenco()).findByText('34/56 oggi')
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(35)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('SPAD').id}$`))
   })
 
   it('con le piante da fare in ordine di giro, non di inserimento', async () => {
@@ -416,7 +416,7 @@ describe('SceltaStrumento: la scelta', () => {
     vaiAllaPagina()
     await aspettaElenco()
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/${strumento('SPAD').id}/${idPianta(2)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/${strumento('SPAD').id}$`))
   })
 
   it('uno strumento senza piante da fare porta alla fine del giro', async () => {
@@ -549,6 +549,6 @@ describe('SceltaStrumento: l\'ordine del giro (Piano E, Task E11)', () => {
     expect(screen.getByRole('button', { name: 'Ordine: come nelle impostazioni, al contrario' })).toBeInTheDocument()
 
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(56)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('SPAD').id}$`))
   })
 })

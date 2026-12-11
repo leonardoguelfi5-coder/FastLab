@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, CircleUser, LogOut, RefreshCw, UserPlus } from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { ArrowLeft, BookOpen, CircleUser, House, LogOut, RefreshCw, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { esci, useSessione } from '@/api/auth'
 import { useSonoAdmin } from '@/api/query'
 import { IndicatoreCoda } from '@/components/coda/IndicatoreCoda'
-import { NavEsperimento } from '@/components/NavEsperimento'
+
 import { Conferma } from '@/components/Conferma'
 import { RigaSenzaRete } from '@/components/RigaSenzaRete'
 import { applicaAggiornamento, useAggiornamentoPronto } from '@/lib/aggiornamento'
 import { useVociCoda } from '@/lib/coda/useCoda'
 import { messaggioErrore } from '@/lib/errori'
-import { percorsoCatalogo } from '@/lib/percorsi'
+import { percorsoCatalogo, percorsoHome } from '@/lib/percorsi'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -19,12 +19,13 @@ interface AppShellProps {
   titolo: string
   /** Percorso a cui porta la freccia indietro (es. `/` o `/esperimenti/ID`); senza, la freccia non c'è. */
   indietro?: string
-  /** Chiamato al tocco della freccia indietro: con `evento.preventDefault()` la pagina resta (es. per chiedere conferma). */
-  onIndietro?: (evento: MouseEvent<HTMLAnchorElement>) => void
+  /**
+   * Chiamato al tocco della freccia indietro e del tasto casa, con il percorso verso cui porterebbero: con
+   * `evento.preventDefault()` la pagina resta (es. per chiedere conferma).
+   */
+  onUscita?: (evento: MouseEvent<HTMLAnchorElement>, destinazione: string) => void
   /** Pulsanti della pagina, a destra del titolo e prima del menu. */
   azioni?: ReactNode
-  /** Id dell'esperimento: mostra la barra in basso (Home, Piante, +, Dataset, Altro). */
-  nav?: string
   children: ReactNode
 }
 
@@ -46,13 +47,20 @@ function testoUscita(daInviare: number, rifiutate: number): string {
   return frasi.join(' ')
 }
 
+/** Oltre questa lunghezza il titolo va su due righe: scritto più piccolo, le due righe stanno nei 56px della testata. */
+const TITOLO_LUNGO = 16
+
 /**
  * Intestazione e menu dell'utente comuni a tutte le pagine dopo l'accesso. La barra in alto è alta 56px
  * (fondo carta, linea riga sotto) e resta ferma mentre si scorre; il contenuto sta in una colonna centrale.
  * Se la pagina ha una BarraAzioni, sotto il contenuto resta lo spazio per non esserne coperto.
  */
-export function AppShell({ titolo, indietro, onIndietro, azioni, nav, children }: AppShellProps) {
+export function AppShell({ titolo, indietro, onUscita, azioni, children }: AppShellProps) {
   const { sessione } = useSessione()
+  // Dentro un esperimento (la rotta ha il suo id), e non già sulla sua home, c'è il tasto casa.
+  const { espId } = useParams()
+  const { pathname } = useLocation()
+  const casa = espId && pathname !== percorsoHome(espId) ? percorsoHome(espId) : null
   const { data: amministratore } = useSonoAdmin()
   const voci = useVociCoda()
   const inCoda = voci.length
@@ -120,16 +128,27 @@ export function AppShell({ titolo, indietro, onIndietro, azioni, nav, children }
           {indietro && (
             <Link
               to={indietro}
-              onClick={onIndietro}
+              onClick={onUscita && (evento => onUscita(evento, indietro))}
               aria-label="Indietro"
               className={buttonVariants({ variant: 'quiet', size: 'icon' })}
             >
               <ArrowLeft className="size-6" />
             </Link>
           )}
-          <h1 className={cn('min-w-0 flex-1 truncate text-headline text-grafite', !indietro && 'pl-2')}>{titolo}</h1>
+          {/* Due righe al massimo: con la casa e la coda in testata un nome lungo si legge ancora. */}
+          <h1 className={cn('line-clamp-2 min-w-0 flex-1 break-words text-grafite', titolo.length > TITOLO_LUNGO ? 'text-title leading-tight' : 'text-headline leading-[1.1]', !indietro && 'pl-2')}>{titolo}</h1>
           <IndicatoreCoda />
           {azioni}
+          {casa && (
+            <Link
+              to={casa}
+              onClick={onUscita && (evento => onUscita(evento, casa))}
+              aria-label="Home dell'esperimento"
+              className={buttonVariants({ variant: 'quiet', size: 'icon' })}
+            >
+              <House className="size-6" />
+            </Link>
+          )}
           <div ref={radiceMenu} className="relative">
             <button
               ref={pulsanteMenu}
@@ -174,10 +193,9 @@ export function AppShell({ titolo, indietro, onIndietro, azioni, nav, children }
         </div>
         <RigaSenzaRete />
       </header>
-      <main className={cn('mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pt-6', nav ? 'pb-28' : 'pb-[calc(var(--altezza-barra-azioni,0px)+2.5rem)]')}>
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pt-6 pb-[calc(var(--altezza-barra-azioni,0px)+2.5rem)]">
         {children}
       </main>
-      {nav && <NavEsperimento espId={nav} />}
       <Conferma
         aperta={confermaUscita}
         titolo="Uscire con misure da inviare?"

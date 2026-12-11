@@ -268,7 +268,7 @@ describe('Oggi: far partire la misura', () => {
     vaiAllaPagina()
     await aspettaStrumenti()
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(1)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('SPAD').id}$`))
     expect(useCampoStore.getState().dati('E', OGGI).strumentoId).toBe(strumento('SPAD').id)
   })
 
@@ -279,7 +279,7 @@ describe('Oggi: far partire la misura', () => {
     await aspettaStrumenti()
     await within(riga('SPAD')).findByText('34/56')
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(35)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('SPAD').id}$`))
   })
 
   it('con il giro finito porta alla fine del giro', async () => {
@@ -301,7 +301,7 @@ describe('Oggi: far partire la misura', () => {
     await aspettaStrumenti()
     await within(riga('SPAD')).findByText('34/56')
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(11)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('SPAD').id}$`))
   })
 
   it('se le misure non arrivano la pagina si usa lo stesso: si parte dalla prima pianta', async () => {
@@ -311,7 +311,7 @@ describe('Oggi: far partire la misura', () => {
     await aspettaStrumenti()
     await lettureFinite()
     await utente.click(riga('SPAD'))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${strumento('SPAD').id}/${idPianta(1)}`)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(new RegExp(`/esperimenti/E/misura/${strumento('SPAD').id}$`))
   })
 })
 

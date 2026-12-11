@@ -96,6 +96,12 @@ function nuovaPerPianta(config: ConfigEsperimento, piantaId: string, oggi: strin
   return { id: nuovoId(), esistente: null, base: stato, stato, ripresa: false, ritorno }
 }
 
+/** Una nota nuova, ancora vuota: finché non si scrive non c'è nulla da scartare né una bozza da ricordare. */
+function notaVuota(oggi: string): Modifica {
+  const stato = statoVuoto(oggi)
+  return { id: nuovoId(), esistente: null, base: stato, stato, ripresa: false, ritorno: null }
+}
+
 /** Il Diario dell'esperimento (spec §5.7): le note per data e, in pagina, l'editor per scriverne o ritoccarne una. */
 export function Diario() {
   const { espId = '' } = useParams()
@@ -135,11 +141,13 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
     const ritorno = arrivo.ritorno ?? null
     return riprendi(espId, config, note, oggi, ritorno)
       ?? (arrivo.nuovaPerPianta ? nuovaPerPianta(config, arrivo.nuovaPerPianta, oggi, ritorno) : null)
+      ?? (arrivo.nuova ? notaVuota(oggi) : null)
   })
   const [apertaId, setApertaId] = useState<string | null>(() => (arrivo.apriNota && note.some(n => n.id === arrivo.apriNota) ? arrivo.apriNota : null))
   const [occupato, setOccupato] = useState(false)
   const [errore, setErrore] = useState<string | null>(null)
-  const [conferma, setConferma] = useState<'esci' | 'chiudi' | null>(null)
+  // `verso`: dove si stava andando (freccia o casa); `null` se si stava solo chiudendo l'editor.
+  const [conferma, setConferma] = useState<{ verso: string | null } | null>(null)
   // Il doppio tocco si ferma subito, prima che il pulsante risulti disabilitato.
   const inCorso = useRef(false)
   // Quale nota è aperta e se la pagina c'è ancora: un salvataggio che finisce male dopo l'uscita lo deve sapere.
@@ -154,7 +162,7 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
   // La richiesta di una nota nuova si consuma: ricaricando la pagina (o tornandoci con "avanti") non deve riaprire da
   // sola un editor. Il ritorno resta, per una bozza ripresa; la nota aperta da Oggi viene portata in vista.
   useEffect(() => {
-    if (arrivo.nuovaPerPianta) {
+    if (arrivo.nuovaPerPianta || arrivo.nuova) {
       navigate(posizione.pathname, { replace: true, state: arrivo.ritorno ? { ritorno: arrivo.ritorno } satisfies ArrivoDiario : null })
     }
     if (arrivo.apriNota) document.getElementById(`nota-${arrivo.apriNota}`)?.scrollIntoView?.({ block: 'center' })
@@ -179,8 +187,7 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
   }, [])
 
   function apriNuova() {
-    const stato = statoVuoto(oggi)
-    setModifica({ id: nuovoId(), esistente: null, base: stato, stato, ripresa: false, ritorno: null })
+    setModifica(notaVuota(oggi))
     setErrore(null)
   }
 
@@ -273,9 +280,9 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
 
   return (
     <AppShell
-      titolo={modifica ? (modifica.esistente ? 'Modifica nota' : 'Nuova nota') : 'Diario'}
+      titolo={modifica && permessi.puoMisurare ? (modifica.esistente ? 'Modifica nota' : 'Nuova nota') : 'Diario'}
       indietro={uscita}
-      onIndietro={evento => {
+      onUscita={(evento, destinazione) => {
         // Salvataggio in viaggio: né uscita né scarto, come per il pulsante Annulla. Scartare ora cancellerebbe la
         // bozza proprio mentre il salvataggio potrebbe fallire.
         if (inCorso.current) {
@@ -284,7 +291,7 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
         }
         if (!modificato) return
         evento.preventDefault()
-        setConferma('esci')
+        setConferma({ verso: destinazione })
       }}
     >
       {modifica && permessi.puoMisurare ? (
@@ -320,7 +327,7 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
               variant="outline"
               disabled={occupato}
               onClick={() => {
-                if (modificato) return setConferma('chiudi')
+                if (modificato) return setConferma({ verso: null })
                 chiudi()
                 tornaAlRitorno(ritornoCorrente)
               }}
@@ -377,10 +384,10 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
         conferma="Scarta"
         onAnnulla={() => setConferma(null)}
         onConferma={() => {
-          const cosa = conferma
+          const verso = conferma?.verso ?? null
           setConferma(null)
           chiudi()
-          if (cosa === 'esci') navigate(uscita)
+          if (verso) navigate(verso)
           else tornaAlRitorno(ritornoCorrente)
         }}
       />
