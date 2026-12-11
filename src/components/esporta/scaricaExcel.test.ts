@@ -205,7 +205,7 @@ describe('scaricaExcel: il toast finale', () => {
       .toBe(`${m - 1} grafici su ${m} non sono nel file: questo browser non li ha disegnati.`)
   })
 
-  it('il font che non si legge non ferma i grafici (l\'immagine usa un monospazio di sistema)', async () => {
+  it('il font che non si legge non ferma i grafici (l\'immagine usa il carattere di sistema)', async () => {
     vi.mocked(fontDati).mockResolvedValue(null)
     await avvia()
     expect(vi.mocked(svgInPng).mock.calls[0][0]).not.toContain('@font-face')

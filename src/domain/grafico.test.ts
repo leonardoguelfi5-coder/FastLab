@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   COLORI_GRAFICO, COLORI_SERIE, MARCATORI, MASSIMA_DISTANZA_NOTA, dataPiuVicina, dateSelezionabili, dominioVerticale,
-  etichettaSerie, impagina, letturaDelGiorno, percorsoBarre, riassuntoGrafico, tacche, valoreScritto, type OpzioniImpagina,
+  etichettaSerie, impagina, larghezzaTesto, letturaDelGiorno, percorsoBarre, riassuntoGrafico, tacche, valoreScritto, type OpzioniImpagina,
 } from './grafico'
 import type { NoteDellaData, PuntoSerie, Serie, SerieTrattamento } from './dataset'
 import type { Nota, Pianta, Trattamento } from './tipi'
@@ -417,5 +417,13 @@ describe('riassuntoGrafico', () => {
   it('non usa trattini lunghi', () => {
     const imp = impagina([serieT('S1', 0, [punto('2026-10-01', 40), punto('2026-10-02', 41)])], [], OPZ)
     expect(riassuntoGrafico(imp, 'SPAD')).not.toMatch(/[\u2013\u2014]/)
+  })
+})
+
+describe('larghezzaTesto', () => {
+  it('una scritta di maiuscole larghe misura più di una di cifre lunga uguale', () => {
+    expect(larghezzaTesto('MWMW')).toBeGreaterThan(larghezzaTesto('1234'))
+    expect(larghezzaTesto('il.i')).toBeLessThan(larghezzaTesto('1234'))
+    expect(larghezzaTesto('')).toBe(0)
   })
 })

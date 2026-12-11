@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 /*
- * FastLab, "Il quaderno di campo" su bianco, verde per le azioni (restyling 2026-12). I caratteri Atkinson Hyperlegible Next (testo) e Mono (dati) si importano in main.tsx:
+ * FastLab, "Il quaderno di campo" su bianco, verde per le azioni (restyling 2026-12). Un solo carattere, Figtree, che si importa in main.tsx:
  * importati da qui, dentro Tailwind, i percorsi relativi dei file .woff2 non si risolverebbero.
  * Solo tema chiaro: nessun elemento ha la classe .dark, quindi le varianti dark: dei componenti
  * non si attivano mai, nemmeno con il sistema operativo in modalità scura.
@@ -127,10 +127,10 @@
 }
 
 @theme {
-  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
-  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, Consolas, monospace;
-  --font-heading: "Space Grotesk Variable", var(--font-sans);
-  --font-display: "Space Grotesk Variable", "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-mono: "Figtree Variable", system-ui, sans-serif;
+  --font-heading: "Figtree Variable", system-ui, sans-serif;
+  --font-display: "Figtree Variable", system-ui, sans-serif;
 
   /* Scala tipografica di DESIGN.md (text-base resta il Body: 1rem / 1.5). */
   --text-numero: 2.25rem;
@@ -332,10 +332,15 @@
   color: var(--toast-errore);
 }
 
-/* ── Restyling 2026-11: titoli e numeri grandi in Space Grotesk ─────── */
+/* ── Restyling 2026-11: titoli e numeri grandi ─────── */
 .text-headline,
 .text-numero,
 .text-gigante,
 .font-display {
   font-family: var(--font-display);
+}
+
+/* I "dati" (font-mono) hanno le cifre tutte della stessa larghezza, così i numeri restano incolonnati. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }

@@ -57,7 +57,7 @@ describe('GraficoSvg', () => {
   it('il segno della nota e le tacche con i numeri nel font dei dati', () => {
     const html = render()
     expect(html).toContain('data-nota="2026-10-06"')
-    expect(html).toContain('Atkinson Hyperlegible Mono Variable')
+    expect(html).toContain('Figtree Variable')
     expect(html).toContain('01/10')
     expect(html).toContain('11/10')
     expect(html).toContain('46 SPAD')
@@ -80,15 +80,15 @@ describe('GraficoSvg', () => {
   it('incorpora il font quando è dato, senza chiamare nessuna rete', () => {
     const html = render({ perImmagine: true, fontIncorporato: 'data:font/woff2;base64,AAAA' })
     expect(html).toContain('@font-face')
-    expect(html).toContain('font-family:"Atkinson Hyperlegible Mono Variable"')
-    expect(html).toContain('font-weight:200 800')
+    expect(html).toContain('font-family:"Figtree Variable"')
+    expect(html).toContain('font-weight:300 900')
     expect(html).toContain('data:font/woff2;base64,AAAA')
     expect(html).not.toMatch(/https?:\/\/(?!www\.w3\.org)/)
   })
-  it('senza font incorporato ripiega su un monospazio di sistema, dichiarato', () => {
+  it('senza font incorporato ripiega sul carattere di sistema, dichiarato', () => {
     const html = render({ perImmagine: true, fontIncorporato: null })
     expect(html).not.toContain('@font-face')
-    expect(html).toContain('ui-monospace')
+    expect(html).toContain('system-ui')
   })
   it('senza dati c\'è un messaggio, non un grafico vuoto', () => {
     const html = render({ serie: [serie('Controllo', 0, [])] })

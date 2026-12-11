@@ -18,7 +18,7 @@ interface GraficoSvgProps {
   titolo: string
   /** Per l'immagine dell'Excel: fondo foglio, titolo e legenda dentro il disegno, e il font incorporato se c'è. */
   perImmagine?: boolean
-  /** Il woff2 del font dei dati come data URL (`fontDati`), solo per l'immagine; `null` = ripiego su un monospazio di sistema. */
+  /** Il woff2 del font dei dati come data URL (`fontDati`), solo per l'immagine; `null` = ripiego sul carattere di sistema. */
   fontIncorporato?: string | null
   /** La data scelta con un tocco: una linea verticale sottile. */
   cursore?: string | null
@@ -53,7 +53,7 @@ export function GraficoSvg({
       style={perImmagine ? undefined : { display: 'block', maxWidth: '100%', height: 'auto' }}
     >
       {perImmagine && fontIncorporato && (
-        <style>{`@font-face{font-family:"Atkinson Hyperlegible Mono Variable";src:url(${fontIncorporato}) format("woff2");font-weight:200 800;font-style:normal}`}</style>
+        <style>{`@font-face{font-family:"Figtree Variable";src:url(${fontIncorporato}) format("woff2");font-weight:300 900;font-style:normal}`}</style>
       )}
       {perImmagine && <rect width={imp.larghezza} height={imp.altezza} fill={fondo} />}
       {perImmagine && imp.titolo && (
