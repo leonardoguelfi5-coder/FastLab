@@ -240,6 +240,23 @@ describe('diario per ruolo', () => {
   })
 })
 
+describe('nota nuova richiesta da un lettore', () => {
+  it('non apre l\'editor: resta il Diario', async () => {
+    vi.mocked(ruoloIn).mockResolvedValue('lettore')
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[{ pathname: '/esperimenti/E/diario', state: { nuova: true } }]}>
+          <Routes><Route path="/esperimenti/:espId/diario" element={<Diario />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/Solo lettura: le note/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Diario' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nota')).not.toBeInTheDocument()
+  })
+})
+
 describe('foto per ruolo', () => {
   const galleria = () => apri('/esperimenti/E/foto', '/esperimenti/:espId/foto', <Foto />)
 

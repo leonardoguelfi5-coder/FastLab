@@ -55,6 +55,8 @@ export interface ArrivoDiario {
   apriNota?: string
   /** Apre una nota nuova già collegata a questa pianta (dalla scheda della pianta). */
   nuovaPerPianta?: string
+  /** Apre una nota nuova, non collegata a niente (dal pannello della home). */
+  nuova?: boolean
   /** Dove tornare dopo il salvataggio o l'annullamento della nota nuova (la scheda da cui si è partiti). */
   ritorno?: string
 }
@@ -65,9 +67,10 @@ export interface ArrivoDiario {
  */
 export function leggiArrivoDiario(stato: unknown, espId: string): ArrivoDiario {
   if (typeof stato !== 'object' || stato === null) return {}
-  const { apriNota, nuovaPerPianta, ritorno } = stato as Record<string, unknown>
+  const { apriNota, nuovaPerPianta, nuova, ritorno } = stato as Record<string, unknown>
   const arrivo: ArrivoDiario = {}
   if (typeof apriNota === 'string') arrivo.apriNota = apriNota
+  if (nuova === true) arrivo.nuova = true
   if (typeof nuovaPerPianta === 'string') arrivo.nuovaPerPianta = nuovaPerPianta
   if (typeof ritorno === 'string' && ritorno.startsWith(`${percorsoHome(espId)}/`)) arrivo.ritorno = ritorno
   return arrivo

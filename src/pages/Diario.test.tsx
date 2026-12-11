@@ -989,6 +989,26 @@ describe('Diario: l\'arrivo da Oggi e dalla scheda della pianta', () => {
     expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('vecchia'))!)!).stato.testo).toBe('Scritta prima')
   })
 
+  it('arrivando con «nuova» apre una nota nuova vuota, senza nulla da scartare', async () => {
+    apri({ nuova: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nuova nota' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nota')).toHaveValue('')
+    expect(salva()).toBeDisabled()
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('con una bozza a metà «nuova» riprende la bozza, non ne apre un\'altra', async () => {
+    scriviBozzaNota('E', { id: 'vecchia', esistente: false, stato: { ...statoVuoto(oggiLocale()), testo: 'Scritta prima' } })
+    apri({ nuova: true })
+    expect(await screen.findByLabelText('Nota')).toHaveValue('Scritta prima')
+  })
+
+  it('la richiesta di una nota nuova si consuma: ricaricando non riapre l\'editor', async () => {
+    apri({ nuova: true })
+    await screen.findByLabelText('Nota')
+    await waitFor(() => expect(JSON.parse(screen.getByTestId('stato').textContent!)).toBeNull())
+  })
+
   it('una pianta che non c\'è più si ignora: si vede l\'elenco', async () => {
     apri({ nuovaPerPianta: 'inesistente', ritorno: scheda() })
     expect(await screen.findByRole('button', { name: '+ Nuova nota' })).toBeInTheDocument()

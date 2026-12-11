@@ -96,6 +96,12 @@ function nuovaPerPianta(config: ConfigEsperimento, piantaId: string, oggi: strin
   return { id: nuovoId(), esistente: null, base: stato, stato, ripresa: false, ritorno }
 }
 
+/** Una nota nuova, ancora vuota: finché non si scrive non c'è nulla da scartare né una bozza da ricordare. */
+function notaVuota(oggi: string): Modifica {
+  const stato = statoVuoto(oggi)
+  return { id: nuovoId(), esistente: null, base: stato, stato, ripresa: false, ritorno: null }
+}
+
 /** Il Diario dell'esperimento (spec §5.7): le note per data e, in pagina, l'editor per scriverne o ritoccarne una. */
 export function Diario() {
   const { espId = '' } = useParams()
@@ -135,6 +141,7 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
     const ritorno = arrivo.ritorno ?? null
     return riprendi(espId, config, note, oggi, ritorno)
       ?? (arrivo.nuovaPerPianta ? nuovaPerPianta(config, arrivo.nuovaPerPianta, oggi, ritorno) : null)
+      ?? (arrivo.nuova ? notaVuota(oggi) : null)
   })
   const [apertaId, setApertaId] = useState<string | null>(() => (arrivo.apriNota && note.some(n => n.id === arrivo.apriNota) ? arrivo.apriNota : null))
   const [occupato, setOccupato] = useState(false)
@@ -154,7 +161,7 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
   // La richiesta di una nota nuova si consuma: ricaricando la pagina (o tornandoci con "avanti") non deve riaprire da
   // sola un editor. Il ritorno resta, per una bozza ripresa; la nota aperta da Oggi viene portata in vista.
   useEffect(() => {
-    if (arrivo.nuovaPerPianta) {
+    if (arrivo.nuovaPerPianta || arrivo.nuova) {
       navigate(posizione.pathname, { replace: true, state: arrivo.ritorno ? { ritorno: arrivo.ritorno } satisfies ArrivoDiario : null })
     }
     if (arrivo.apriNota) document.getElementById(`nota-${arrivo.apriNota}`)?.scrollIntoView?.({ block: 'center' })
@@ -179,8 +186,7 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
   }, [])
 
   function apriNuova() {
-    const stato = statoVuoto(oggi)
-    setModifica({ id: nuovoId(), esistente: null, base: stato, stato, ripresa: false, ritorno: null })
+    setModifica(notaVuota(oggi))
     setErrore(null)
   }
 
@@ -273,7 +279,7 @@ function DiarioCaricato({ espId, config, note }: { espId: string; config: Config
 
   return (
     <AppShell
-      titolo={modifica ? (modifica.esistente ? 'Modifica nota' : 'Nuova nota') : 'Diario'}
+      titolo={modifica && permessi.puoMisurare ? (modifica.esistente ? 'Modifica nota' : 'Nuova nota') : 'Diario'}
       indietro={uscita}
       onIndietro={evento => {
         // Salvataggio in viaggio: né uscita né scarto, come per il pulsante Annulla. Scartare ora cancellerebbe la
