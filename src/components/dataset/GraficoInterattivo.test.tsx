@@ -26,10 +26,15 @@ const tocca = (clientX: number, clientY = 130) => fireEvent.pointerDown(area(), 
 
 describe('GraficoInterattivo', () => {
   it('mostra il grafico con la sua etichetta, la legenda e un invito a toccare', () => {
-    mostra()
+    mostra({ conLegenda: true })
     expect(screen.getByRole('img', { name: /^SPAD\. 2 serie: S1, S2\./ })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Legenda' })).toBeInTheDocument()
     expect(screen.getByText(/Tocca il grafico/)).toBeInTheDocument()
+  })
+
+  it('senza conLegenda la legenda non c\'è', () => {
+    mostra()
+    expect(screen.queryByRole('list', { name: 'Legenda' })).not.toBeInTheDocument()
   })
 
   it('alto 260 px sul telefono', () => {

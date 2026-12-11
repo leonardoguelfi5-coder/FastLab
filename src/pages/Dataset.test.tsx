@@ -137,7 +137,12 @@ function apri(ricerca = '') {
 const posizione = () => screen.getByTestId('posizione').textContent ?? ''
 const parametriUrl = () => new URLSearchParams(posizione().split('?')[1] ?? '')
 const grafico = () => screen.findByRole('img', { name: /serie/ })
-const legenda = () => within(screen.getByRole('list', { name: 'Legenda' }))
+/** La legenda è a richiesta: la apre (se serve) e dà il suo elenco. */
+const legenda = () => {
+  const tasto = screen.getByRole('button', { name: 'Legenda' })
+  if (tasto.getAttribute('aria-expanded') === 'false') fireEvent.click(tasto)
+  return within(screen.getByRole('list', { name: 'Legenda' }))
+}
 const chip = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
 const pannello = (nome: string) => screen.getByRole('group', { name: nome })
 const areaGrafico = () => screen.getByRole('group', { name: /frecce/i })
@@ -520,6 +525,24 @@ describe('Dataset: ricerca delle piante', () => {
 })
 
 describe('Dataset: grafico e valori', () => {
+  it('la legenda si vede solo toccando "Legenda"', async () => {
+    const { utente } = apri()
+    await grafico()
+    expect(screen.queryByRole('list', { name: 'Legenda' })).toBeNull()
+    const apre = screen.getByRole('button', { name: 'Legenda' })
+    expect(apre).toHaveAttribute('aria-expanded', 'false')
+    await utente.click(apre)
+    expect(apre).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('list', { name: 'Legenda' })).toBeInTheDocument()
+  })
+
+  it('il grafico viene prima della sua descrizione', async () => {
+    apri()
+    const disegno = await grafico()
+    const descrizione = screen.getByText(/· media per trattamento ± ES ·/)
+    expect(disegno.compareDocumentPosition(descrizione) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('prima il grafico; la tabella solo dopo «Mostra i valori», con gli stessi numeri', async () => {
     const { utente } = apri()
     await grafico()
