@@ -46,6 +46,11 @@
   --errore-scuro: #912018;
   --errore-velato: #fdecea;
 
+  /* Le icone dei toast: il toast è scuro (grafite), quindi toni chiari e accesi */
+  --toast-salvato: #4fe0a8;
+  --toast-attenzione: #ffc46b;
+  --toast-errore: #ff8a7a;
+
   /* Solo per ciò che galleggia */
   --ombra-galleggiante: 0 1px 2px rgb(10 20 17 / 0.08), 0 8px 24px rgb(10 20 17 / 0.14);
   --ombra-dialogo: 0 2px 6px rgb(10 20 17 / 0.1), 0 20px 48px rgb(10 20 17 / 0.2);
@@ -312,19 +317,19 @@
 
 /*
  * Verde negato: un toast di successo qualsiasi ("Messaggio copiato.") resta neutro, ✓ in foglio. Il ✓ in
- * registrato velato è solo per l'esito "salvato" delle misure, con la classe data da toastSalvato()
+ * verde chiaro è solo per l'esito "salvato" delle misure, con la classe data da toastSalvato()
  * (src/lib/toastSalvato.ts).
  */
 [data-sonner-toaster] [data-sonner-toast].toast-salvato [data-icon] {
-  color: var(--registrato-velato);
+  color: var(--toast-salvato);
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] {
-  color: var(--attenzione-velato);
+  color: var(--toast-attenzione);
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
-  color: var(--errore-velato);
+  color: var(--toast-errore);
 }
 
 /* ── Restyling 2026-11: titoli e numeri grandi in Space Grotesk ─────── */

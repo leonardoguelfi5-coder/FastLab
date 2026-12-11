@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COLORI_GRAFICO, COLORI_SERIE } from '@/domain/grafico'
 import { DURATA_MINIMA_MS } from '@/lib/splash'
+import { buttonVariants } from '@/components/ui/button'
 
 const css = readFileSync('src/index.css', 'utf8')
 const token = (nome: string) => css.match(new RegExp(`--${nome}:\\s*(#[0-9a-f]{6});`))?.[1] ?? ''
@@ -64,5 +65,24 @@ describe('avvio', () => {
       .filter(m => Number(m[2]) < 1000) // la barra "sto ancora caricando" parte dopo
     expect(ingressi.length).toBeGreaterThanOrEqual(5)
     for (const m of ingressi) expect(Number(m[1]) + Number(m[2]), m[0]).toBeLessThanOrEqual(1000)
+  })
+})
+
+describe('ritocchi sul bianco', () => {
+  it.each([
+    ['toast-salvato', '.toast-salvato [data-icon]'],
+    ['toast-attenzione', '[data-type="warning"] [data-icon]'],
+    ['toast-errore', '[data-type="error"] [data-icon]'],
+  ])('l’icona %s ha il suo colore sul toast scuro', (nome, selettore) => {
+    expect(contrasto(token(nome), token('grafite'))).toBeGreaterThanOrEqual(3)
+    expect(contrasto(token(nome), token('foglio')), 'non deve sembrare bianca').toBeGreaterThanOrEqual(1.4)
+    const regola = css.slice(css.indexOf(`${selettore} {`))
+    expect(regola.slice(0, regola.indexOf('}'))).toContain(`color: var(--${nome});`)
+  })
+
+  it('il pulsante secondario ha un bordo che si vede, quello disattivato no', () => {
+    const classi = buttonVariants({ variant: 'outline' }).split(' ')
+    expect(classi).toContain('border-riga-controllo')
+    expect(classi).toContain('disabled:border-transparent')
   })
 })
