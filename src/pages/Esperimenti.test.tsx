@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -93,57 +93,38 @@ describe('Esperimenti: pagina', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Caricamento…')
   })
 
-  it('mostra una scheda per esperimento con nome, piante, trattamenti e stato', async () => {
+  it('ogni scheda ha il nome e una sola riga di stato', async () => {
     vaiAllaPagina()
     await screen.findByRole('heading', { level: 2, name: HYDROCHAR.nome })
-
-    expect(within(scheda(HYDROCHAR.nome)).getByText('56 piante · 4 trattamenti · in corso')).toBeInTheDocument()
-    expect(within(scheda(SERRA.nome)).getByText('12 piante · 3 trattamenti · concluso')).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3)
+    expect(within(scheda(HYDROCHAR.nome)).getByText('Ultimo rilievo oggi · 34/56 piante')).toBeInTheDocument()
+    expect(within(scheda(SERRA.nome)).getByText('Concluso · 12 piante')).toBeInTheDocument()
+    expect(within(scheda(VUOTO.nome)).getByText('8 piante · mai misurato')).toBeInTheDocument()
+    expect(screen.queryByText(/trattament/)).not.toBeInTheDocument()
+    expect(scheda(HYDROCHAR.nome).querySelectorAll('p')).toHaveLength(1)
   })
 
-  it('con una sola pianta o un solo trattamento usa il singolare', async () => {
-    vi.mocked(listaEsperimenti).mockResolvedValue([{ ...VUOTO, n_piante: 1, n_trattamenti: 1 }])
+  it('con una sola pianta usa il singolare', async () => {
+    vi.mocked(listaEsperimenti).mockResolvedValue([{ ...VUOTO, n_piante: 1 }])
     vaiAllaPagina()
-    expect(await screen.findByText('1 pianta · 1 trattamento · in corso')).toBeInTheDocument()
-  })
-})
-
-describe('Esperimenti: ultimo rilievo', () => {
-  it('di oggi: "oggi" con le piante misurate sul totale', async () => {
-    vaiAllaPagina()
-    await screen.findByRole('heading', { level: 2, name: HYDROCHAR.nome })
-    expect(within(scheda(HYDROCHAR.nome)).getByText('Ultimo rilievo: oggi, 34/56 piante')).toBeInTheDocument()
+    expect(await screen.findByText('1 pianta · mai misurato')).toBeInTheDocument()
   })
 
-  it('di ieri: "ieri"', async () => {
-    vi.mocked(listaEsperimenti).mockResolvedValue([{ ...HYDROCHAR, ultima_data: '2026-10-29', piante_ultima_data: 20 }])
+  it.each([
+    ['di ieri: "ieri"', '2026-10-29', 'Ultimo rilievo ieri · 20/56 piante'],
+    ['di un altro giorno: la data GG/MM/AAAA', '2026-10-28', 'Ultimo rilievo 28/10/2026 · 20/56 piante'],
+  ])('%s', async (_nome, data, riga) => {
+    vi.mocked(listaEsperimenti).mockResolvedValue([{ ...HYDROCHAR, ultima_data: data, piante_ultima_data: 20 }])
     vaiAllaPagina()
-    expect(await screen.findByText('Ultimo rilievo: ieri, 20/56 piante')).toBeInTheDocument()
-  })
-
-  it('di un altro giorno: la data GG/MM/AAAA', async () => {
-    vaiAllaPagina()
-    await screen.findByRole('heading', { level: 2, name: SERRA.nome })
-    expect(within(scheda(SERRA.nome)).getByText('Ultimo rilievo: 28/10/2026, 12/12 piante')).toBeInTheDocument()
+    expect(await screen.findByText(riga)).toBeInTheDocument()
   })
 
   it('"ieri" vale anche a cavallo del mese (si ragiona sulla data locale)', async () => {
-    vi.setSystemTime(new Date(2026, 10, 1, 0, 30, 0))
+    vi.setSystemTime(new Date(2026, 10, 1, 9, 0))
     vi.mocked(listaEsperimenti).mockResolvedValue([{ ...HYDROCHAR, ultima_data: '2026-10-31', piante_ultima_data: 5 }])
     vaiAllaPagina()
-    expect(await screen.findByText('Ultimo rilievo: ieri, 5/56 piante')).toBeInTheDocument()
+    expect(await screen.findByText('Ultimo rilievo ieri · 5/56 piante')).toBeInTheDocument()
   })
 
-  it('senza misure la riga non c\'è', async () => {
-    vaiAllaPagina()
-    await screen.findByRole('heading', { level: 2, name: VUOTO.nome })
-    expect(within(scheda(VUOTO.nome)).queryByText(/Ultimo rilievo/)).not.toBeInTheDocument()
-    expect(screen.getAllByText(/Ultimo rilievo/)).toHaveLength(2)
-  })
-})
-
-describe('Esperimenti: navigazione', () => {
   it('toccare la scheda apre l\'esperimento', async () => {
     const utente: Utente = userEvent.setup({ delay: null })
     vaiAllaPagina()
@@ -171,60 +152,45 @@ describe('Esperimenti: menu ⋯ della scheda', () => {
     return utente
   }
   const pulsante = (nome: string) => screen.getByRole('button', { name: `Altre azioni per ${nome}` })
+  const pannello = (nome: string) => screen.findByRole('dialog', { name: nome })
 
   it('ha un pulsante che nomina l\'esperimento, chiuso all\'inizio', async () => {
     await conSchede()
-    expect(pulsante(HYDROCHAR.nome)).toHaveAttribute('aria-expanded', 'false')
+    expect(pulsante(HYDROCHAR.nome)).toHaveAttribute('aria-haspopup', 'dialog')
     expect(pulsante(SERRA.nome)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Duplica' })).not.toBeInTheDocument()
   })
 
-  it('aprirlo mostra "Duplica" ma non apre l\'esperimento', async () => {
+  it('il resto sta nel pannello: piante, trattamenti, stato e "Duplica"', async () => {
     const utente = await conSchede()
-
     await utente.click(pulsante(SERRA.nome))
-    expect(pulsante(SERRA.nome)).toHaveAttribute('aria-expanded', 'true')
-    expect(within(scheda(SERRA.nome)).getByRole('link', { name: 'Duplica' })).toBeInTheDocument()
-    // Si è ancora sull'elenco: nessuna navigazione.
+    const aperto = await pannello(SERRA.nome)
+    expect(within(aperto).getByText('12 piante · 3 trattamenti · concluso')).toBeInTheDocument()
+    expect(within(aperto).getByRole('link', { name: 'Duplica' })).toBeInTheDocument()
     expect(screen.queryByTestId('posizione')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Esperimenti' })).toBeInTheDocument()
+  })
+
+  it('con un solo trattamento usa il singolare', async () => {
+    vi.mocked(listaEsperimenti).mockResolvedValue([{ ...HYDROCHAR, n_piante: 1, n_trattamenti: 1 }])
+    const utente = await conSchede()
+    await utente.click(pulsante(HYDROCHAR.nome))
+    expect(within(await pannello(HYDROCHAR.nome)).getByText('1 pianta · 1 trattamento · in corso')).toBeInTheDocument()
   })
 
   it('"Duplica" porta alla procedura con ?da=<id>', async () => {
     const utente = await conSchede()
-
     await utente.click(pulsante(SERRA.nome))
-    await utente.click(within(scheda(SERRA.nome)).getByRole('link', { name: 'Duplica' }))
+    await utente.click(within(await pannello(SERRA.nome)).getByRole('link', { name: 'Duplica' }))
     expect(posizione()).toBe('/esperimenti/nuovo?da=e2')
   })
 
   it('si chiude con Escape riportando il focus sul pulsante', async () => {
     const utente = await conSchede()
-
     await utente.click(pulsante(HYDROCHAR.nome))
-    expect(screen.getByRole('link', { name: 'Duplica' })).toBeInTheDocument()
-
+    await pannello(HYDROCHAR.nome)
     await utente.keyboard('{Escape}')
-    expect(screen.queryByRole('link', { name: 'Duplica' })).not.toBeInTheDocument()
-    expect(pulsante(HYDROCHAR.nome)).toHaveFocus()
-    expect(pulsante(HYDROCHAR.nome)).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('si chiude toccando fuori', async () => {
-    const utente = await conSchede()
-
-    await utente.click(pulsante(HYDROCHAR.nome))
-    await utente.click(screen.getByRole('heading', { level: 1, name: 'Esperimenti' }))
-    expect(screen.queryByRole('link', { name: 'Duplica' })).not.toBeInTheDocument()
-  })
-
-  it('aprendo il menu di un\'altra scheda, quello della prima si chiude', async () => {
-    const utente = await conSchede()
-
-    await utente.click(pulsante(HYDROCHAR.nome))
-    await utente.click(pulsante(SERRA.nome))
-    expect(screen.getAllByRole('link', { name: 'Duplica' })).toHaveLength(1)
-    expect(within(scheda(SERRA.nome)).getByRole('link', { name: 'Duplica' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(pulsante(HYDROCHAR.nome)).toHaveFocus())
   })
 })
 

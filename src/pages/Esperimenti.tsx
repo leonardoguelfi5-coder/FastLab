@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Copy, Ellipsis } from 'lucide-react'
 import type { RiepilogoEsperimento } from '@/api/esperimenti'
@@ -7,12 +7,13 @@ import { AppShell } from '@/components/AppShell'
 import { Caricamento } from '@/components/Caricamento'
 import { BarraAzioni } from '@/components/BarraAzioni'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
+import { VOCE_PANNELLO } from '@/components/ElencoVoci'
+import { Pannello } from '@/components/Pannello'
+import { usePannello } from '@/lib/usePannello'
 import { buttonVariants } from '@/components/ui/button'
 import { RUOLO_NOME } from '@/domain/ruoli'
 import { formattaData, oggiLocale } from '@/lib/date'
 import { cn } from '@/lib/utils'
-
-const VOCE_MENU = 'flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-left text-base text-grafite transition-colors hover:bg-carta-ombra active:bg-carta-ombra [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-grafite-tenue'
 
 /** "oggi", "ieri" o la data GG/MM/AAAA. Si confronta la data locale (mai UTC): a mezzanotte il giorno cambia per chi è in laboratorio. */
 function quando(ultimaData: string, adesso: Date = new Date()): string {
@@ -28,90 +29,52 @@ function riepilogo(e: RiepilogoEsperimento): string {
   return `${piante} · ${trattamenti} · ${e.stato === 'concluso' ? 'concluso' : 'in corso'}`
 }
 
-/** Menu ⋯ della scheda: un pulsante che apre l'elenco delle azioni; si chiude con Escape o toccando fuori. */
-function MenuScheda({ esperimento }: { esperimento: RiepilogoEsperimento }) {
-  const [aperto, setAperto] = useState(false)
-  const radice = useRef<HTMLDivElement>(null)
-  const pulsante = useRef<HTMLButtonElement>(null)
-  const idMenu = useId()
+/** L'unica riga di stato sulla scheda: il resto sta nel pannello "Altre azioni". */
+function stato(e: RiepilogoEsperimento): string {
+  const piante = e.n_piante === 1 ? '1 pianta' : `${e.n_piante} piante`
+  if (e.stato === 'concluso') return `Concluso · ${piante}`
+  if (e.ultima_data === null) return `${piante} · mai misurato`
+  return `Ultimo rilievo ${quando(e.ultima_data)} · ${e.piante_ultima_data}/${piante}`
+}
 
-  useEffect(() => {
-    if (!aperto) return
-
-    const fuori = (evento: PointerEvent) => {
-      if (!radice.current?.contains(evento.target as Node)) setAperto(false)
-    }
-    const tasto = (evento: KeyboardEvent) => {
-      if (evento.key !== 'Escape') return
-      setAperto(false)
-      pulsante.current?.focus()
-    }
-
-    document.addEventListener('pointerdown', fuori)
-    document.addEventListener('keydown', tasto)
-    return () => {
-      document.removeEventListener('pointerdown', fuori)
-      document.removeEventListener('keydown', tasto)
-    }
-  }, [aperto])
-
+function SchedaEsperimento({ esperimento, onAltro }: { esperimento: RiepilogoEsperimento; onAltro: () => void }) {
   return (
-    <div ref={radice} className="relative flex shrink-0 items-start pt-2 pr-1">
-      <button
-        ref={pulsante}
-        type="button"
-        aria-label={`Altre azioni per ${esperimento.nome}`}
-        aria-expanded={aperto}
-        aria-controls={aperto ? idMenu : undefined}
-        onClick={() => setAperto(v => !v)}
-        className={buttonVariants({ variant: 'quiet', size: 'icon' })}
+    <li className="flex items-stretch rounded-3xl bg-carta-ombra">
+      <Link
+        to={`/esperimenti/${encodeURIComponent(esperimento.id)}`}
+        className="flex min-h-[88px] min-w-0 flex-1 flex-col justify-center gap-1 rounded-3xl py-4 pr-2 pl-5 transition-transform -outline-offset-2 active:scale-[.98] motion-reduce:active:scale-100"
       >
-        <Ellipsis aria-hidden className="size-6 text-grafite-tenue" />
-      </button>
-      {aperto && (
-        <div
-          id={idMenu}
-          className="absolute top-full right-1 z-20 mt-1 w-48 rounded-md border border-riga bg-foglio p-1 text-grafite shadow-galleggiante"
+        <h2 className="text-title break-words text-grafite">{esperimento.nome}</h2>
+        <p className="text-dato font-sans text-grafite-tenue tabular-nums">{stato(esperimento)}</p>
+      </Link>
+      <div className="flex shrink-0 items-center pr-2">
+        <button
+          type="button"
+          aria-label={`Altre azioni per ${esperimento.nome}`}
+          aria-haspopup="dialog"
+          onClick={onAltro}
+          className={buttonVariants({ variant: 'quiet', size: 'icon' })}
         >
-          <Link
-            to={`/esperimenti/nuovo?da=${encodeURIComponent(esperimento.id)}`}
-            onClick={() => setAperto(false)}
-            className={VOCE_MENU}
-          >
-            <Copy aria-hidden />
-            Duplica
-          </Link>
-        </div>
-      )}
-    </div>
+          <Ellipsis aria-hidden className="size-6 text-grafite-tenue" />
+        </button>
+      </div>
+    </li>
   )
 }
 
-/**
- * Una riga di quaderno: il tocco sul corpo apre l'esperimento, il menu ⋯ è un controllo a parte (mai uno dentro
- * l'altro). Le righe arrivano ai bordi della colonna, separate da linee di 1px.
- */
-function SchedaEsperimento({ esperimento }: { esperimento: RiepilogoEsperimento }) {
+/** Quello che non sta sulla scheda: quante piante e trattamenti, il ruolo se non si è proprietari, e "Duplica". */
+function DettaglioEsperimento({ esperimento }: { esperimento: RiepilogoEsperimento }) {
   return (
-    <li className="flex items-stretch border-b border-riga">
-      <Link
-        to={`/esperimenti/${encodeURIComponent(esperimento.id)}`}
-        className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 py-4 pr-2 pl-4 transition-colors -outline-offset-2 hover:bg-carta-ombra/70 active:bg-carta-ombra"
-      >
-        <h2 className="text-title break-words text-grafite">{esperimento.nome}</h2>
-        <p className="text-dato font-sans text-grafite-tenue tabular-nums">{riepilogo(esperimento)}</p>
-        {/* Per gli esperimenti di un altro: con che ruolo ci si entra (il proprio non si dice). */}
-        {(esperimento.ruolo === 'rilevatore' || esperimento.ruolo === 'lettore') && (
-          <p className="text-dato font-sans text-grafite-tenue">{RUOLO_NOME[esperimento.ruolo]}</p>
-        )}
-        {esperimento.ultima_data !== null && (
-          <p className="text-dato font-sans text-grafite-tenue tabular-nums">
-            {`Ultimo rilievo: ${quando(esperimento.ultima_data)}, ${esperimento.piante_ultima_data}/${esperimento.n_piante} piante`}
-          </p>
-        )}
+    <div className="flex flex-col gap-3">
+      <p className="text-grafite-tenue tabular-nums">{riepilogo(esperimento)}</p>
+      {(esperimento.ruolo === 'rilevatore' || esperimento.ruolo === 'lettore') && (
+        <p className="text-grafite-tenue">{RUOLO_NOME[esperimento.ruolo]}</p>
+      )}
+      <Link to={`/esperimenti/nuovo?da=${encodeURIComponent(esperimento.id)}`} replace className={VOCE_PANNELLO}>
+        <Copy aria-hidden />
+        <span className="flex-1">Duplica</span>
       </Link>
-      <MenuScheda esperimento={esperimento} />
-    </li>
+    </div>
   )
 }
 
@@ -135,6 +98,12 @@ function NessunEsperimento() {
 export function Esperimenti() {
   const esperimenti = useEsperimenti()
   const elenco = esperimenti.data
+  const { aperto, apri, chiudi } = usePannello<string>()
+  const scelto = elenco?.find(e => e.id === aperto)
+  // Il contenuto dell'ultimo pannello resta mentre quello si richiude.
+  const [ultimo, setUltimo] = useState(scelto)
+  if (scelto && scelto !== ultimo) setUltimo(scelto)
+  const dettaglio = scelto ?? ultimo
 
   return (
     <AppShell titolo="Esperimenti">
@@ -146,8 +115,8 @@ export function Esperimenti() {
         <NessunEsperimento />
       ) : (
         <>
-          <ul aria-label="Esperimenti" className="-mx-4 flex flex-col border-t border-riga">
-            {elenco.map(e => <SchedaEsperimento key={e.id} esperimento={e} />)}
+          <ul aria-label="Esperimenti" className="flex flex-col gap-3">
+            {elenco.map(e => <SchedaEsperimento key={e.id} esperimento={e} onAltro={() => apri(e.id)} />)}
           </ul>
           {/* L'azione principale della schermata, in basso dove arriva il pollice. */}
           <BarraAzioni>
@@ -155,6 +124,9 @@ export function Esperimenti() {
           </BarraAzioni>
         </>
       )}
+      <Pannello aperto={scelto !== undefined} titolo={dettaglio?.nome ?? 'Esperimento'} onChiudi={chiudi}>
+        {dettaglio && <DettaglioEsperimento esperimento={dettaglio} />}
+      </Pannello>
     </AppShell>
   )
 }
