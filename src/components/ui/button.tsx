@@ -17,7 +17,7 @@ const buttonVariants = cva(
         /** Principale, inchiostro pieno: uno solo per schermata. */
         default:
           "bg-inchiostro text-base font-semibold text-foglio hover:bg-inchiostro-scuro active:bg-inchiostro-scuro disabled:bg-carta-ombra disabled:text-grafite-tenue",
-        /** Secondario: carta ombra, con un bordo leggero che lo stacca dal fondo scuro. */
+        /** Secondario: carta ombra, con un bordo leggero che lo stacca dal fondo. */
         outline:
           "border-riga bg-carta-ombra text-base font-medium text-grafite hover:border-riga-controllo active:bg-riga aria-expanded:bg-carta-ombra disabled:border-transparent disabled:bg-carta-ombra disabled:text-grafite-tenue",
         /** Tonale, su carta ombra. */

@@ -61,9 +61,9 @@ function AnelloGiro({ fatte, totale }: { fatte: number; totale: number }) {
   const giro = 2 * Math.PI * r
   return (
     <svg aria-hidden viewBox="0 0 74 74" className="size-[76px] shrink-0">
-      <circle cx="37" cy="37" r={r} stroke="rgb(255 255 255 / 0.2)" strokeWidth="7" fill="none" />
+      <circle cx="37" cy="37" r={r} stroke="rgb(255 255 255 / 0.25)" strokeWidth="7" fill="none" />
       <circle
-        cx="37" cy="37" r={r} stroke="var(--inchiostro)" strokeWidth="7" fill="none" strokeLinecap="round"
+        cx="37" cy="37" r={r} stroke="#ffffff" strokeWidth="7" fill="none" strokeLinecap="round"
         strokeDasharray={`${(fatte / Math.max(totale, 1)) * giro} ${giro}`} transform="rotate(-90 37 37)"
       />
       <text x="37" y="36" textAnchor="middle" fontSize="17" fontWeight="700" fill="currentColor" className="font-display">{fatte}</text>

@@ -254,6 +254,14 @@ describe('HomeEsperimento: la striscia Nuova misura', () => {
     expect(misureDelGiorno).toHaveBeenCalledWith('E', OGGI)
   })
 
+  it('l\'arco del giro è bianco sulla fascia', async () => {
+    useCampoStore.getState().setStrumento('E', strumento('SPAD').id)
+    vi.mocked(misureDelGiorno).mockResolvedValue(misureSpad(34))
+    vaiAllaPagina()
+    await within(await aspettaLaHome()).findByText(/SPAD in corso · 34\/56/)
+    expect(document.querySelector('svg circle[stroke-linecap="round"]')).toHaveAttribute('stroke', '#ffffff')
+  })
+
   it('l\'icona dello strumento non entra nel nome accessibile della striscia', async () => {
     useCampoStore.getState().setStrumento('E', strumento('SPAD').id)
     vi.mocked(misureDelGiorno).mockResolvedValue(misureSpad(34))

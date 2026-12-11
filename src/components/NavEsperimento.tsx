@@ -38,7 +38,7 @@ export function NavEsperimento({ espId }: { espId: string }) {
               type="button"
               aria-label="Aggiungi misura"
               onClick={() => navigate(percorsoNuovaMisura(espId))}
-              className="-mt-7 grid size-14 place-items-center rounded-2xl bg-inchiostro text-foglio shadow-[0_8px_20px_-6px_rgb(79_224_168/0.6)] transition-transform active:scale-95"
+              className="-mt-7 grid size-14 place-items-center rounded-2xl bg-inchiostro text-foglio shadow-[0_8px_20px_-6px_rgb(15_122_94/0.35)] transition-transform active:scale-95"
             >
               <Plus aria-hidden className="size-7" strokeWidth={2.5} />
             </button>
