@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 
 // Si prova la pagina con i veri hook e la vera cache di React Query: si finge il livello API (le misure stanno in un
@@ -11,6 +11,7 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/api/auth', () => ({
   accedi: vi.fn(), registrati: vi.fn(), esci: vi.fn(), useSessione: vi.fn(),
 }))
+vi.mock('@/api/persone', () => ({ ruoloIn: vi.fn(async () => 'proprietario'), membriDi: vi.fn() }))
 vi.mock('@/api/inviti', () => ({
   sonoAdmin: vi.fn(), listaInviti: vi.fn(), creaInvito: vi.fn(), revocaInvito: vi.fn(),
 }))
@@ -33,6 +34,7 @@ vi.mock('@/lib/toastSalvato', () => ({ toastSalvato: vi.fn() }))
 
 import { useSessione } from '@/api/auth'
 import { sonoAdmin } from '@/api/inviti'
+import { ruoloIn } from '@/api/persone'
 import { caricaConfig } from '@/api/esperimenti'
 import { caricaFoto, listaFoto, urlFoto } from '@/api/foto'
 import { listaNote } from '@/api/note'
@@ -101,15 +103,27 @@ function Posizione() {
 
 /** La pagina di modifica di una misura, finta: mostra lo stato con cui la storia della pianta l'ha aperta. */
 function StatoArrivo() {
-  return <p data-testid="arrivo">{JSON.stringify(useLocation().state)}</p>
+  const navigate = useNavigate()
+  return (
+    <>
+      <p data-testid="arrivo">{JSON.stringify(useLocation().state)}</p>
+      <button type="button" onClick={() => void navigate(-1)}>Torna</button>
+    </>
+  )
 }
 
-function apri(etichetta: string | number = '35') {
+type NomePannello = 'valori' | 'storia' | 'dati' | 'foto'
+
+/** Apre la scheda; con `pannello` come se quel tasto fosse già stato toccato. */
+function apri(etichetta: string | number = '35', pannello?: NomePannello) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const id = config.piante.find(p => p.etichetta === String(etichetta))?.id ?? String(etichetta)
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/esperimenti/E/piante', `/esperimenti/E/piante/${id}`]} initialIndex={1}>
+      <MemoryRouter
+        initialEntries={['/esperimenti/E/piante', { pathname: `/esperimenti/E/piante/${id}`, state: pannello ? { pannello } : null }]}
+        initialIndex={1}
+      >
         <Routes>
           <Route path="/esperimenti/:espId/piante/:piantaId" element={<SchedaPianta />} />
           <Route path="/esperimenti/:espId/misure/:misuraId" element={<StatoArrivo />} />
@@ -128,7 +142,11 @@ const posizione = () => screen.getByTestId('posizione').textContent
 const pulsante = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
 /** Più tardi di un doppio tocco. */
 const piuTardi = (secondi = 1) => vi.setSystemTime(new Date(Date.now() + secondi * 1000))
-/** Aspetta che la scheda abbia le misure: compare la sezione degli ultimi valori. */
+/** Il tasto "Misura": c'è appena la configurazione è arrivata. */
+const pagina = () => screen.findByRole('button', { name: 'Misura' })
+/** Un tasto della scheda (il nome comincia così: dopo ci sono la data o l'avviso). */
+const tasto = (nome: string) => screen.findByRole('button', { name: new RegExp(`^${nome}`) })
+/** Nel pannello "Ultimi valori" aperto: aspetta che la scheda abbia le misure. */
 const pronta = () => screen.findByRole('region', { name: 'Ultimi valori' })
 /** Le righe dei valori di uno strumento, nella sezione "Ultimi valori". */
 const righe = async (nomeStrumento: string) =>
@@ -193,9 +211,43 @@ describe('SchedaPianta: intestazione', () => {
     expect(titolo.parentElement).toHaveTextContent('Trattamento: W1')
   })
 
-  it('non contiene più il modulo di misura: si misura da "Misura questa pianta"', async () => {
+  it('a vista ci sono solo numero, trattamento, "Misura" e i cinque tasti', async () => {
+    archivio = [spad(35, 41.2, '2026-10-27')]
     apri('35')
-    await pronta()
+    await pagina()
+    for (const nome of ['Ultimi valori', 'Storia', 'Dati pianta', 'Foto']) expect(await tasto(nome)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Nota' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Ultimi valori' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Storia' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Dati della pianta' })).not.toBeInTheDocument()
+    await waitFor(async () => expect(await tasto('Ultimi valori')).toHaveTextContent('27/10'))
+    expect(await tasto('Storia')).toHaveTextContent('1 giorno di misure')
+  })
+
+  it('ogni tasto apre il suo pannello, che si chiude con "Chiudi"', async () => {
+    const utente = userEvent.setup()
+    apri('35')
+    for (const [nome, regione] of [['Ultimi valori', 'Ultimi valori'], ['Storia', 'Storia'], ['Dati pianta', 'Dati della pianta']]) {
+      await utente.click(await tasto(nome))
+      expect(await screen.findByRole('region', { name: regione })).toBeInTheDocument()
+      await utente.click(pulsante('Chiudi'))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+  })
+
+  it('"Ultimi valori" porta il numero dei dati mancanti, e il pannello li elenca', async () => {
+    archivio = [spad(35, 41.2, '2026-10-20'), spad(34, 40, '2026-10-27')]
+    const utente = userEvent.setup()
+    apri('35')
+    const bottone = await tasto('Ultimi valori')
+    await waitFor(() => expect(bottone).toHaveAccessibleName(/1 dato mancante/))
+    await utente.click(bottone)
+    expect(await screen.findByRole('list', { name: 'Dati mancanti' })).toHaveTextContent('SPAD non misurato da 8 giorni')
+  })
+
+  it('non contiene più il modulo di misura: si misura da "Misura"', async () => {
+    apri('35')
+    await pagina()
     expect(screen.queryByLabelText('Temp aria')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Salva/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Ora: / })).not.toBeInTheDocument()
@@ -205,7 +257,7 @@ describe('SchedaPianta: intestazione', () => {
   it('una pianta che non c\'è lo dice, senza azione', async () => {
     apri('inesistente')
     expect(await screen.findByText('Questa pianta non esiste in questo esperimento.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Misura questa pianta' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Misura' })).not.toBeInTheDocument()
   })
 
   it('se la configurazione non si carica spiega cosa è successo, con "Riprova"', async () => {
@@ -214,15 +266,19 @@ describe('SchedaPianta: intestazione', () => {
     apri('35')
     expect(await screen.findByRole('alert')).toHaveTextContent('Rete debole')
     await utente.click(pulsante('Riprova'))
-    expect(await pronta()).toBeInTheDocument()
+    expect(await pagina()).toBeInTheDocument()
   })
 
   it('se le misure della pianta non si caricano lo dice senza mostrare numeri, e "Riprova" ci riprova', async () => {
     vi.mocked(misurePianta).mockRejectedValueOnce(new TypeError('Failed to fetch'))
     const utente = userEvent.setup()
     apri('35')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Rete debole')
+    const bottone = await tasto('Ultimi valori')
     expect(screen.getByRole('heading', { name: 'Pianta #35' })).toBeInTheDocument()
+    expect(bottone).toHaveTextContent(/^Ultimi valori$/)
+    expect(await tasto('Storia')).toHaveTextContent(/^Storia$/)
+    await utente.click(bottone)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Rete debole')
     expect(screen.queryByRole('region', { name: 'Ultimi valori' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Storia' })).not.toBeInTheDocument()
     await utente.click(pulsante('Riprova'))
@@ -231,8 +287,8 @@ describe('SchedaPianta: intestazione', () => {
 
   it('finché le misure arrivano c\'è "Caricamento…" e nessun valore', async () => {
     vi.mocked(misurePianta).mockImplementation(() => new Promise(() => {}))
-    apri('35')
-    expect(await screen.findByRole('heading', { name: 'Pianta #35' })).toBeInTheDocument()
+    apri('35', 'valori')
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.getByText('Caricamento…')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Ultimi valori' })).not.toBeInTheDocument()
   })
@@ -244,10 +300,10 @@ describe('SchedaPianta: senza rete (Piano E, Task E7)', () => {
   it('una pianta mai letta su questo telefono lo dice, e i dati della pianta (dalla configurazione) ci sono', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     vi.mocked(misurePianta).mockImplementation(() => new Promise(() => {}))
-    apri('35')
+    apri('35', 'valori')
     expect(await screen.findByText('Senza rete: questa pianta non è ancora stata letta su questo telefono.')).toBeInTheDocument()
     expect(screen.queryByText('Caricamento…')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Pianta #35' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Pianta #35', hidden: true })).toBeInTheDocument()
   })
 
   it('un esperimento mai letto lo dice', async () => {
@@ -264,7 +320,7 @@ describe('SchedaPianta: ultimi valori', () => {
       spad(35, 41.2, '2026-10-25'),
       misura(35, 'Termometro', { 'Temp aria': [24.5], 'Temp pianta': [25.1] }, OGGI),
     ]
-    apri('35')
+    apri('35', 'valori')
     const sezione = await pronta()
     // Gli strumenti seguono il loro ordine: Termometro, poi SPAD.
     const gruppi = within(sezione).getAllByRole('heading', { level: 4 }).map(h => h.textContent)
@@ -285,7 +341,7 @@ describe('SchedaPianta: ultimi valori', () => {
       misura(35, 'Metro', { Altezza: [80] }, OGGI),
       misura(35, 'Termometro', { 'Temp aria': [20] }, '2026-10-30'),
     ]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(await blocco('SPAD')).toHaveTextContent('27/10 · 1 g fa')
     expect(await blocco('Metro')).toHaveTextContent('28/10 · oggi')
@@ -299,7 +355,7 @@ describe('SchedaPianta: ultimi valori', () => {
   it('"oggi" è la data locale e si aggiorna a mezzanotte', async () => {
     vi.setSystemTime(new Date(2026, 9, 28, 23, 50))
     archivio = [spad(35, 41.2, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(await blocco('SPAD')).toHaveTextContent('27/10 · 1 g fa')
 
@@ -318,7 +374,7 @@ describe('SchedaPianta: ultimi valori', () => {
       misura(35, 'Termometro', { 'Temp aria': [20], 'Temp pianta': [30] }, '2026-10-25'),
       misura(35, 'Termometro', { 'Temp aria': [24], 'Temp pianta': [30] }, '2026-10-20'),
     ]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const [su] = await righe('SPAD')
     expect(within(su).getByText('in aumento di 3,2 rispetto al 20/10')).toBeInTheDocument()
@@ -333,14 +389,14 @@ describe('SchedaPianta: ultimi valori', () => {
 
   it('senza una misura precedente non c\'è freccia', async () => {
     archivio = [spad(35, 41.2, '2026-10-25')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(testo((await righe('SPAD'))[0])).not.toMatch(/rispetto|uguale|▲|▼|=/)
   })
 
   it('più misure nello stesso giorno diventano la media del giorno', async () => {
     archivio = [spad(35, 40, '2026-10-27', '09:00'), spad(35, 42, '2026-10-27', '15:00')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect((await righe('SPAD'))[0]).toHaveTextContent('SPAD 41')
     expect(testo((await righe('SPAD'))[0])).not.toMatch(/SPAD 41,/)
@@ -349,7 +405,7 @@ describe('SchedaPianta: ultimi valori', () => {
   it('le letture ripetute di una misura sono mediate', async () => {
     par('SPAD').n_letture = 3
     archivio = [misura(35, 'SPAD', { SPAD: [40, 41, null] }, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     // la media delle letture con i decimali dei dati (interi): 40,5 → 41
     expect((await righe('SPAD'))[0]).toHaveTextContent('SPAD 41')
@@ -363,7 +419,7 @@ describe('SchedaPianta: ultimi valori', () => {
       }, '2026-10-27'),
       misura(35, 'Termometro', { 'Temp aria': [24.5], 'Temp pianta': [25.1] }, OGGI),
     ]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const fenologia = await righe('Tabella fenologica')
     expect(fenologia).toHaveLength(2)
@@ -384,7 +440,7 @@ describe('SchedaPianta: ultimi valori', () => {
       spad(35, 41.2, '2026-10-27'),
     ]
     const utente = userEvent.setup()
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const [palchi, note, vigore] = await righe('Tabella fenologica')
     expect(within(vigore).queryByRole('button')).not.toBeInTheDocument()
@@ -409,7 +465,7 @@ describe('SchedaPianta: ultimi valori', () => {
       misura(35, 'Tabella fenologica', { Note: 'Prima', 'Pianta vigorosa': false }, '2026-10-20'),
       misura(35, 'Tabella fenologica', { Note: 'Seconda', 'Pianta vigorosa': true }, '2026-10-27'),
     ]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const [note, vigore] = await righe('Tabella fenologica')
     expect(vigore).toHaveTextContent('Pianta vigorosa Sì')
@@ -422,7 +478,7 @@ describe('SchedaPianta: ultimi valori', () => {
       misura(35, 'Tabella fenologica', { Note: 'Vecchia nota' }, '2026-10-20'),
       misura(35, 'Tabella fenologica', { Palchi: [{ n: 1, valori: { n_foglie: 5 } }] }, '2026-10-27'),
     ]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(await blocco('Tabella fenologica')).toHaveTextContent('27/10 · 1 g fa')
     const [palchi, note] = await righe('Tabella fenologica')
@@ -433,30 +489,16 @@ describe('SchedaPianta: ultimi valori', () => {
   it('uno strumento archiviato non ha il blocco nel riepilogo', async () => {
     strumento('SPAD').archiviato = true
     archivio = [spad(35, 41.2, '2026-10-27'), misura(35, 'Metro', { Altezza: [80] }, OGGI)]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(await righe('Metro')).toHaveLength(1)
     expect(screen.queryByRole('list', { name: 'SPAD' })).not.toBeInTheDocument()
   })
 
-  it('l\'ordine: dati della pianta, riepilogo, "Misura questa pianta", storia', async () => {
-    archivio = [spad(35, 41.2, '2026-10-27')]
-    apri('35')
-    const riepilogo = await pronta()
-    const dati = screen.getByRole('region', { name: 'Dati della pianta' })
-    const misuraQui = pulsante('Misura questa pianta')
-    const storia = screen.getByRole('region', { name: 'Storia' })
-    const prima = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(prima(dati, riepilogo)).toBe(true)
-    expect(prima(riepilogo, misuraQui)).toBe(true)
-    expect(prima(misuraQui, storia)).toBe(true)
-  })
-
-  it('una pianta senza misure lo dice, e la storia anche', async () => {
-    apri('35')
+  it('una pianta senza misure lo dice', async () => {
+    apri('35', 'valori')
     const sezione = await pronta()
     expect(within(sezione).getByText('Ancora nessun valore da mostrare.')).toBeInTheDocument()
-    expect(within(await screen.findByRole('region', { name: 'Storia' })).getByText('Ancora nessuna misura per questa pianta.')).toBeInTheDocument()
   })
 })
 
@@ -466,9 +508,18 @@ describe('SchedaPianta: confronto con il trattamento', () => {
     return [33, 34, 36, 37, 38].map((n, i) => spad(n, [40, 41, 39, 40, 40][i], data))
   }
 
+  it('sotto il valore si legge "media 40", e a voce la frase intera', async () => {
+    archivio = [spad(35, 41.2, '2026-10-27'), ...altreDellaW1()]
+    apri('35', 'valori')
+    await pronta()
+    const [riga] = await righe('SPAD')
+    expect(await within(riga).findByText(/^media 40/)).toHaveAttribute('aria-hidden', 'true')
+    expect(within(riga).getByText(/^Media del trattamento W1 il 27\/10: 40/)).toHaveClass('sr-only')
+  })
+
   it('sotto il blocco c\'è la media del trattamento, piccola, e nessun segno se la pianta è nel gruppo', async () => {
     archivio = [spad(35, 41.2, '2026-10-27'), ...altreDellaW1()]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const riga = await blocco('SPAD')
     await waitFor(() => expect(riga).toHaveTextContent('Media del trattamento W1 il 27/10: 40'))
@@ -479,7 +530,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
   it('molto lontano dalle altre piante (oltre 5 deviazioni standard e oltre il 20% della media) compare "fuori dal gruppo", a parole', async () => {
     // Le altre: 40, 41, 39, 40, 40 (media 40, ds 0,71): soglia = max(5 ds = 3,5; 20% = 8) = 8. Il 49 è a 9.
     archivio = [spad(35, 49, '2026-10-27'), ...altreDellaW1()]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const riga = await blocco('SPAD')
     expect(await within(riga).findByText('fuori dal gruppo')).toBeInTheDocument()
@@ -489,7 +540,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
   it('oltre 5 deviazioni standard ma entro il 20% della media non è fuori', async () => {
     // Le altre: 40, 41, 39, 40, 40 (ds 0,71): il 44 è a 4 dalla media, oltre 5 ds (3,5) ma sotto il 20% (8).
     archivio = [spad(35, 44, '2026-10-27'), ...altreDellaW1()]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const riga = await blocco('SPAD')
     await waitFor(() => expect(riga).toHaveTextContent('Media del trattamento W1 il 27/10: 40'))
@@ -502,7 +553,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
   ])('confine del 20%%: %s', async (_nome, valore, fuori) => {
     // Le altre: 39, 40, 41 (media 40, ds 1): 5 ds = 5, il 20% della media è 8 e prevale.
     archivio = [spad(35, valore, '2026-10-27'), spad(33, 39, '2026-10-27'), spad(34, 40, '2026-10-27'), spad(36, 41, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const riga = await blocco('SPAD')
     await waitFor(() => expect(riga).toHaveTextContent('Media del trattamento W1 il 27/10: 40'))
@@ -516,7 +567,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
   ])('confine delle 5 deviazioni standard: %s', async (_nome, valore, fuori) => {
     // Le altre: 30, 40, 50 (media 40, ds 10): 5 ds = 50 prevale sul 20% della media (8).
     archivio = [spad(35, valore, '2026-10-27'), spad(33, 30, '2026-10-27'), spad(34, 40, '2026-10-27'), spad(36, 50, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const riga = await blocco('SPAD')
     await waitFor(() => expect(riga).toHaveTextContent('Media del trattamento W1 il 27/10: 40'))
@@ -526,7 +577,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
 
   it('con meno di 3 altre piante mostra la media ma non giudica', async () => {
     archivio = [spad(35, 100, '2026-10-27'), spad(33, 40, '2026-10-27'), spad(34, 41, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const riga = await blocco('SPAD')
     // (40 + 41) / 2 = 40,5, con i decimali dei dati (interi): 41
@@ -536,7 +587,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
 
   it('senza altre piante misurate quel giorno non c\'è nessun confronto', async () => {
     archivio = [spad(35, 41.2, '2026-10-27'), ...altreDellaW1('2026-10-26')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const riga = await blocco('SPAD')
     await waitFor(() => expect(misureDelGiorno).toHaveBeenCalledWith('E', '2026-10-27'))
@@ -550,7 +601,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
       spad(35, 41.2, '2026-10-27'), ...altreDellaW1(),
       spad(1, 90, '2026-10-27'), spad(2, 95, '2026-10-27'), spad(3, 99, '2026-10-27'),
     ]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     const riga = await blocco('SPAD')
     await waitFor(() => expect(riga).toHaveTextContent('Media del trattamento W1 il 27/10: 40'))
@@ -562,7 +613,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
       misura(35, 'Termometro', { 'Temp aria': [24], 'Temp pianta': [25] }, '2026-10-27'),
       misura(35, 'Metro', { Altezza: [70] }, '2026-10-20'),
     ]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     await waitFor(() => expect(misureDelGiorno).toHaveBeenCalledTimes(2))
     expect(vi.mocked(misureDelGiorno).mock.calls.map(c => c[1]).sort()).toEqual(['2026-10-20', '2026-10-27'])
@@ -571,7 +622,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
 
   it('le liste non si confrontano: nessuna richiesta per i palchi', async () => {
     archivio = [misura(35, 'Tabella fenologica', { Palchi: [{ n: 1, valori: { n_foglie: 5 } }] }, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     await act(async () => {})
     expect(misureDelGiorno).not.toHaveBeenCalled()
@@ -581,7 +632,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
   it('finché le misure del giorno non arrivano il valore c\'è e la media no: nessun numero falso', async () => {
     vi.mocked(misureDelGiorno).mockImplementation(() => new Promise(() => {}))
     archivio = [spad(35, 41.2, '2026-10-27'), ...altreDellaW1()]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect((await righe('SPAD'))[0]).toHaveTextContent('SPAD 41,2')
     await act(async () => {})
@@ -591,7 +642,7 @@ describe('SchedaPianta: confronto con il trattamento', () => {
   it('se le misure del giorno non si leggono il valore resta, senza confronto e senza allarmi', async () => {
     vi.mocked(misureDelGiorno).mockRejectedValue(new TypeError('Failed to fetch'))
     archivio = [spad(35, 41.2, '2026-10-27'), ...altreDellaW1()]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     await waitFor(() => expect(misureDelGiorno).toHaveBeenCalled())
     await act(async () => {})
@@ -606,21 +657,21 @@ describe('SchedaPianta: avvisi di dati mancanti', () => {
 
   it('"SPAD non misurato da 8 giorni" se l\'esperimento ha una misura più recente', async () => {
     archivio = [spad(35, 41.2, '2026-10-20'), spad(34, 40, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(await avvisi()).toEqual(['SPAD non misurato da 8 giorni'])
   })
 
   it('un solo giorno è "da 1 giorno"', async () => {
     archivio = [spad(35, 41.2, '2026-10-27'), spad(34, 40, '2026-10-28')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(await avvisi()).toEqual(['SPAD non misurato da 1 giorno'])
   })
 
   it('"mai misurato" se la pianta non ha misure dello strumento ma altre piante sì; gli strumenti che nessuno ha usato non contano', async () => {
     archivio = [misura(35, 'Termometro', { 'Temp aria': [24] }, OGGI), spad(34, 40, '2026-10-27'), misura(34, 'Termometro', { 'Temp aria': [24] }, OGGI)]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(await avvisi()).toEqual(['SPAD mai misurato'])
   })
@@ -630,14 +681,14 @@ describe('SchedaPianta: avvisi di dati mancanti', () => {
       spad(35, 41.2, '2026-10-20'), misura(35, 'Termometro', { 'Temp aria': [20] }, '2026-10-26'),
       spad(34, 40, '2026-10-27'), misura(34, 'Termometro', { 'Temp aria': [24] }, OGGI),
     ]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     expect(await avvisi()).toEqual(['Termometro non misurato da 2 giorni', 'SPAD non misurato da 8 giorni'])
   })
 
   it('una pianta aggiornata non ha avvisi', async () => {
     archivio = [spad(35, 41.2, '2026-10-27'), spad(34, 40, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     await waitFor(() => expect(ultimaMisuraPerStrumento).toHaveBeenCalled())
     await act(async () => {})
@@ -647,7 +698,7 @@ describe('SchedaPianta: avvisi di dati mancanti', () => {
   it('uno strumento archiviato non dà avvisi', async () => {
     strumento('SPAD').archiviato = true
     archivio = [spad(35, 41.2, '2026-10-20'), spad(34, 40, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     await act(async () => {})
     expect(screen.queryByRole('list', { name: 'Dati mancanti' })).not.toBeInTheDocument()
@@ -656,7 +707,7 @@ describe('SchedaPianta: avvisi di dati mancanti', () => {
   it('finché le date degli strumenti non arrivano, e se non arrivano, non c\'è nessun avviso', async () => {
     vi.mocked(ultimaMisuraPerStrumento).mockRejectedValue(new TypeError('Failed to fetch'))
     archivio = [spad(35, 41.2, '2026-10-20'), spad(34, 40, '2026-10-27')]
-    apri('35')
+    apri('35', 'valori')
     await pronta()
     await waitFor(() => expect(ultimaMisuraPerStrumento).toHaveBeenCalled())
     await act(async () => {})
@@ -678,7 +729,7 @@ describe('SchedaPianta: storia', () => {
       accoda('u1', 'E', rifiutata, dati)
       const v = vociDi('u1')[1]
       aggiornaVoce('u1', rifiutata.id, v.revisione, x => ({ ...x, stato: 'rifiutata', errore: 'No.' }))
-      apri('35')
+      apri('35', 'storia')
       const storia = await screen.findByRole('region', { name: 'Storia' })
       const voci = within(storia).getAllByRole('link')
       // Dentro il giorno per ora, come quelle del server.
@@ -697,7 +748,7 @@ describe('SchedaPianta: storia', () => {
     const vecchiaSpad = misura(35, 'SPAD', { SPAD: [38.1] }, '2026-10-21', '09:00')
     const temp = misura(35, 'Termometro', { 'Temp aria': [22] }, '2026-10-21', '08:30')
     archivio = [oggi, vecchiaSpad, temp]
-    apri('35')
+    apri('35', 'storia')
     const storia = await screen.findByRole('region', { name: 'Storia' })
 
     const giorni = within(storia).getAllByRole('heading', { level: 4 }).map(h => h.textContent)
@@ -713,7 +764,7 @@ describe('SchedaPianta: storia', () => {
 
   it('ogni misura ha il nome dello strumento scritto e i valori su due colonne: nome a sinistra, valore a destra', async () => {
     archivio = [misura(35, 'Termometro', { 'Temp aria': [24.5], 'Temp pianta': [25.1] }, '2026-10-21', '09:12')]
-    apri('35')
+    apri('35', 'storia')
     const storia = within(await screen.findByRole('region', { name: 'Storia' }))
     const link = storia.getByRole('link', { name: /09:12 · Termometro/ })
     const nomi = within(link).getAllByRole('term')
@@ -727,7 +778,7 @@ describe('SchedaPianta: storia', () => {
   it('uno strumento archiviato si vede nella storia, con "(archiviato)", ma non nel riepilogo', async () => {
     strumento('SPAD').archiviato = true
     archivio = [spad(35, 38.1, '2026-10-21', '09:00')]
-    apri('35')
+    apri('35', 'storia')
     const storia = within(await screen.findByRole('region', { name: 'Storia' }))
     expect(await storia.findByRole('link', { name: /09:00 · SPAD \(archiviato\)/ })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'SPAD' })).not.toBeInTheDocument()
@@ -737,7 +788,7 @@ describe('SchedaPianta: storia', () => {
     const vecchia = misura(35, 'Termometro', { 'Temp aria': [22] }, '2026-10-21', '08:30')
     archivio = [vecchia]
     const utente = userEvent.setup()
-    apri('35')
+    apri('35', 'storia')
     await utente.click(await screen.findByRole('link', { name: /08:30 · Termometro/ }))
 
     expect(posizione()).toBe(`/esperimenti/E/misure/${vecchia.id}`)
@@ -747,7 +798,7 @@ describe('SchedaPianta: storia', () => {
 
 describe('SchedaPianta: dati della pianta', () => {
   it('etichetta, trattamento e livello di ogni fattore; senza blocco la riga non c\'è', async () => {
-    apri('35')
+    apri('35', 'dati')
     const dati = await screen.findByRole('region', { name: 'Dati della pianta' })
     expect(within(dati).getByText('Etichetta').nextElementSibling).toHaveTextContent('35')
     expect(within(dati).getByText('Trattamento').nextElementSibling).toHaveTextContent('W1')
@@ -758,14 +809,14 @@ describe('SchedaPianta: dati della pianta', () => {
 
   it('con un blocco lo mostra', async () => {
     pianta(35).blocco = 'B2'
-    apri('35')
+    apri('35', 'dati')
     const dati = await screen.findByRole('region', { name: 'Dati della pianta' })
     expect(within(dati).getByText('Blocco').nextElementSibling).toHaveTextContent('B2')
   })
 
   it('si vedono anche prima che le misure siano arrivate', async () => {
     vi.mocked(misurePianta).mockImplementation(() => new Promise(() => {}))
-    apri('35')
+    apri('35', 'dati')
     expect(await screen.findByRole('region', { name: 'Dati della pianta' })).toBeInTheDocument()
   })
 })
@@ -775,11 +826,11 @@ describe('SchedaPianta: misura questa pianta', () => {
     strumento('Metro').archiviato = true
     const utente = userEvent.setup()
     apri('35')
-    await pronta()
-    await utente.click(pulsante('Misura questa pianta'))
+    await pagina()
+    await utente.click(pulsante('Misura'))
 
     expect(screen.getByText('Con quale strumento?')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Misura questa pianta' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Misura' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button').map(b => b.textContent).filter(t => t !== 'Menu')).toEqual(
       expect.arrayContaining(['Termometro', 'SPAD', 'Tabella fenologica', 'Annulla']),
     )
@@ -793,8 +844,8 @@ describe('SchedaPianta: misura questa pianta', () => {
   it('misurando da qui, salvare riporta alla scheda (Piano E, Task E11) e la freccia indietro pure', async () => {
     const utente = userEvent.setup()
     apri('35')
-    await pronta()
-    await utente.click(pulsante('Misura questa pianta'))
+    await pagina()
+    await utente.click(pulsante('Misura'))
     piuTardi()
     await utente.click(pulsante('SPAD'))
     await waitFor(() => expect(posizione()).toBe(`/esperimenti/E/misura/${strumento('SPAD').id}/${pianta(35).id}`))
@@ -811,8 +862,8 @@ describe('SchedaPianta: misura questa pianta', () => {
   it('un tocco subito dopo l\'apertura della scelta è il secondo di un doppio tocco: non sceglie', async () => {
     const utente = userEvent.setup()
     apri('35')
-    await pronta()
-    await utente.click(pulsante('Misura questa pianta'))
+    await pagina()
+    await utente.click(pulsante('Misura'))
     await utente.click(pulsante('Termometro'))
     expect(posizione()).toBe(`/esperimenti/E/piante/${pianta(35).id}`)
 
@@ -824,13 +875,13 @@ describe('SchedaPianta: misura questa pianta', () => {
   it('"Annulla" richiude la scelta senza andare da nessuna parte', async () => {
     const utente = userEvent.setup()
     apri('35')
-    await pronta()
-    await utente.click(pulsante('Misura questa pianta'))
+    await pagina()
+    await utente.click(pulsante('Misura'))
     piuTardi()
     await utente.click(pulsante('Annulla'))
 
     expect(screen.queryByText('Con quale strumento?')).not.toBeInTheDocument()
-    expect(pulsante('Misura questa pianta')).toBeInTheDocument()
+    expect(pulsante('Misura')).toBeInTheDocument()
     expect(posizione()).toBe(`/esperimenti/E/piante/${pianta(35).id}`)
   })
 
@@ -846,8 +897,8 @@ describe('SchedaPianta: misura questa pianta', () => {
     mantenutaTempAria(26)
     const utente = userEvent.setup()
     apri('35')
-    await pronta()
-    await utente.click(pulsante('Misura questa pianta'))
+    await pagina()
+    await utente.click(pulsante('Misura'))
     piuTardi()
     await utente.click(pulsante('Termometro'))
     await waitFor(() => expect(posizione()).toBe(`/esperimenti/E/misura/${strumento('Termometro').id}/${pianta(35).id}`))
@@ -867,8 +918,8 @@ describe('SchedaPianta: misura questa pianta', () => {
     mantenutaTempAria(26)
     const utente = userEvent.setup()
     apri('35')
-    await pronta()
-    await utente.click(pulsante('Misura questa pianta'))
+    await pagina()
+    await utente.click(pulsante('Misura'))
     await waitFor(() => expect(posizione()).toBe(`/esperimenti/E/misura/${strumento('Termometro').id}/${pianta(35).id}`))
 
     await utente.click(await salva())
@@ -884,78 +935,75 @@ describe('SchedaPianta: misura questa pianta', () => {
     for (const s of config.strumenti) s.archiviato = s.nome !== 'SPAD'
     const utente = userEvent.setup()
     apri('35')
-    await pronta()
-    await utente.click(pulsante('Misura questa pianta'))
+    await pagina()
+    await utente.click(pulsante('Misura'))
     await waitFor(() => expect(posizione()).toBe(`/esperimenti/E/misura/${strumento('SPAD').id}/${pianta(35).id}`))
   })
 
   it('senza strumenti attivi lo dice, con la strada per le Impostazioni, e non offre la misura', async () => {
     for (const s of config.strumenti) s.archiviato = true
     apri('35')
-    await pronta()
+    await tasto('Dati pianta')
     expect(screen.getByText('Questo esperimento non ha strumenti attivi.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Aggiungine uno dalle Impostazioni' })).toHaveAttribute('href', '/esperimenti/E/impostazioni/strumenti')
-    expect(screen.queryByRole('button', { name: 'Misura questa pianta' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Misura' })).not.toBeInTheDocument()
+  })
+
+  it('con un solo strumento si parte con un tocco, come prima', async () => {
+    for (const s of config.strumenti) s.archiviato = s.nome !== 'SPAD'
+    const utente = userEvent.setup()
+    apri('35')
+    await utente.click(await pagina())
+    await waitFor(() => expect(posizione()).toContain('/esperimenti/E/misura/'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('l\'azione c\'è anche prima che le misure arrivino', async () => {
     vi.mocked(misurePianta).mockImplementation(() => new Promise(() => {}))
     apri('35')
-    expect(await screen.findByRole('button', { name: 'Misura questa pianta' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Misura' })).toBeInTheDocument()
   })
 })
 
 describe('SchedaPianta: le foto', () => {
-  const sezioneFoto = () => screen.findByRole('region', { name: 'Foto' })
+  const scatta = (nome: string) =>
+    fireEvent.change(document.querySelector('input[type="file"][capture]')!, { target: { files: [new File(['x'], nome, { type: 'image/jpeg' })] } })
 
-  it('la sezione «Foto» ha solo «Aggiungi foto»: le miniature stanno nella Storia, non due volte', async () => {
-    fotoDb = [fotoDi('a', { pianta_id: pianta(35).id }), fotoDi('b', { pianta_id: pianta(35).id, data: '2026-10-20' })]
-    apri('35')
-    const sezione = await sezioneFoto()
-    expect(within(sezione).getByRole('button', { name: 'Aggiungi foto' })).toBeInTheDocument()
-    // Le miniature ci sono nella Storia...
-    const storia = within(await screen.findByRole('region', { name: 'Storia' }))
-    expect(await storia.findAllByRole('button', { name: /^Foto del / })).toHaveLength(2)
-    // ...e nella sezione «Foto» no, né l\'elenco né il testo di una galleria vuota.
-    expect(within(sezione).queryByRole('button', { name: /^Foto del / })).not.toBeInTheDocument()
-    expect(within(sezione).queryByRole('list')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /^Foto del / })).toHaveLength(2)
-    // Non c\'è un filtro per una pianta precisa nella galleria: niente collegamento che porterebbe alle foto di altre piante.
-    expect(within(sezione).queryByRole('link')).not.toBeInTheDocument()
-  })
-
-  it('«Aggiungi foto» carica le foto collegate a questa pianta e compaiono nella Storia', async () => {
+  it('"Foto" offre di scattare o di prendere dalla galleria, e scegliendo il pannello si chiude', async () => {
     const utente = userEvent.setup()
     apri('35')
-    const sezione = await sezioneFoto()
-    await utente.click(within(sezione).getByRole('button', { name: 'Aggiungi foto' }))
-    expect(screen.getByRole('button', { name: 'Scatta' })).toBeInTheDocument()
-    fireEvent.change(document.querySelector('input[type="file"][capture]')!, { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } })
+    await utente.click(await tasto('Foto'))
+    const clic = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+    expect(await screen.findByRole('button', { name: 'Dalla galleria' })).toBeInTheDocument()
+    await utente.click(pulsante('Scatta'))
+    expect(clic).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    clic.mockRestore()
+  })
 
+  it('le foto scattate si collegano a questa pianta e compaiono nella Storia', async () => {
+    const utente = userEvent.setup()
+    apri('35')
+    await pagina()
+    scatta('a.jpg')
     await waitFor(() => expect(caricaFoto).toHaveBeenCalledTimes(1))
     expect(vi.mocked(caricaFoto).mock.calls[0][0]).toBe('E')
     expect(vi.mocked(caricaFoto).mock.calls[0][1]).toMatchObject({ piantaId: pianta(35).id, notaId: null })
+    await utente.click(await tasto('Storia'))
     const storia = within(await screen.findByRole('region', { name: 'Storia' }))
     expect(await storia.findByRole('button', { name: 'Foto del 28/10/2026, pianta 35' })).toBeInTheDocument()
   })
 
-  it('lo stato del caricamento sta nella sezione, con l\'errore e «Riprova»', async () => {
+  it('lo stato del caricamento sta sulla pagina, con l\'errore e «Riprova»', async () => {
     vi.mocked(caricaFoto).mockRejectedValueOnce(new Error('Il server non risponde.'))
     const utente = userEvent.setup()
     apri('35')
-    const sezione = await sezioneFoto()
-    fireEvent.change(document.querySelector('input[type="file"][capture]')!, { target: { files: [new File(['x'], 'rotta.jpg', { type: 'image/jpeg' })] } })
-    expect(await within(sezione).findByRole('alert')).toHaveTextContent('Il server non risponde.')
-    await utente.click(within(sezione).getByRole('button', { name: 'Riprova rotta.jpg' }))
-    await waitFor(() => expect(within(sezione).queryByRole('alert')).not.toBeInTheDocument())
+    await pagina()
+    scatta('rotta.jpg')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Il server non risponde.')
+    await utente.click(pulsante('Riprova rotta.jpg'))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(caricaFoto).toHaveBeenCalledTimes(2)
-  })
-
-  it('c\'è anche se le foto non si leggono', async () => {
-    vi.mocked(listaFoto).mockRejectedValue(new TypeError('Failed to fetch'))
-    apri('35')
-    const sezione = await sezioneFoto()
-    expect(within(sezione).getByRole('button', { name: 'Aggiungi foto' })).toBeInTheDocument()
   })
 })
 
@@ -970,7 +1018,7 @@ describe('SchedaPianta: note e foto nella storia', () => {
       notaDi('n2', { data: '2026-10-21', testo: 'Dopo la misura' }),
     ]
     fotoDb = [fotoDi('f1', { data: '2026-10-27', pianta_id: pianta(35).id })]
-    apri('35')
+    apri('35', 'storia')
     const dentro = within(await storia())
     expect(await dentro.findByText('Foglie ingiallite')).toBeInTheDocument()
 
@@ -985,7 +1033,7 @@ describe('SchedaPianta: note e foto nella storia', () => {
   it('una giornata con la sola nota o la sola foto compare lo stesso', async () => {
     noteDb = [notaDi('n1', { data: '2026-10-20', testo: 'Solo una nota' })]
     fotoDb = [fotoDi('f1', { data: '2026-10-10', pianta_id: pianta(35).id })]
-    apri('35')
+    apri('35', 'storia')
     const dentro = within(await storia())
     expect(await dentro.findByText('Solo una nota')).toBeInTheDocument()
     await dentro.findByRole('button', { name: 'Foto del 10/10/2026, pianta 35' })
@@ -1001,7 +1049,7 @@ describe('SchedaPianta: note e foto nella storia', () => {
       notaDi('altra', { testo: 'Di un\'altra pianta', pianta_ids: [pianta(1).id] }),
       notaDi('altro-trattamento', { testo: 'Di un altro trattamento', trattamento_ids: [trattamentoDi(1)] }),
     ]
-    apri('35')
+    apri('35', 'storia')
     const dentro = within(await storia())
     await dentro.findByText('Diretta')
     expect(dentro.getByText('Del trattamento')).toBeInTheDocument()
@@ -1020,7 +1068,7 @@ describe('SchedaPianta: note e foto nella storia', () => {
       notaDi('a', { testo: 'Da ricordare', promemoria: true, fatto_il: '2026-10-27T08:00:00.000Z' }),
     ]
     const utente = userEvent.setup()
-    apri('35')
+    apri('35', 'storia')
     const collegamento = await within(await storia()).findByRole('link', { name: /Da ricordare/ })
     expect(collegamento).toHaveAttribute('href', '/esperimenti/E/diario')
     expect(collegamento).toHaveTextContent(/^Promemoria · /)
@@ -1036,18 +1084,18 @@ describe('SchedaPianta: note e foto nella storia', () => {
       fotoDi('c', { pianta_id: pianta(35).id, data: '2026-10-20' }),
     ]
     const utente = userEvent.setup()
-    apri('35')
+    apri('35', 'storia')
     const dentro = within(await storia())
     const miniature = await dentro.findAllByRole('button', { name: 'Foto del 27/10/2026, pianta 35' })
     expect(miniature).toHaveLength(2)
     await utente.click(miniature[0])
-    expect(screen.getByRole('dialog')).toHaveAccessibleName('Foto 1 di 2')
+    expect(screen.getByRole('dialog', { name: 'Foto 1 di 2' })).toBeInTheDocument()
   })
 
   it('le foto di altre piante non compaiono', async () => {
     fotoDb = [fotoDi('a', { pianta_id: pianta(1).id }), fotoDi('b')]
-    apri('35')
-    await pronta()
+    apri('35', 'storia')
+    await storia()
     await waitFor(() => expect(listaFoto).toHaveBeenCalled())
     await waitFor(() => expect(vi.mocked(listaFoto).mock.results.length).toBeGreaterThan(0))
     await act(async () => { await Promise.all(vi.mocked(listaFoto).mock.results.map(r => r.value)) })
@@ -1062,7 +1110,7 @@ describe('SchedaPianta: note e foto nella storia', () => {
       fotoDi('foto-da-eliminare', { pianta_id: pianta(35).id }),
       fotoDi('foto-che-resta', { pianta_id: pianta(35).id, data: '2026-10-20' }),
     ]
-    const client = apri('35')
+    const client = apri('35', 'storia')
     const dentro = within(await storia())
     await dentro.findByText('Da eliminare')
     await dentro.findByRole('button', { name: 'Foto del 20/10/2026, pianta 35' })
@@ -1083,7 +1131,7 @@ describe('SchedaPianta: note e foto nella storia', () => {
     vi.mocked(listaNote).mockRejectedValueOnce(new TypeError('Failed to fetch'))
     noteDb = [notaDi('n1', { testo: 'Arrivata dopo', data: '2026-10-21' })]
     const utente = userEvent.setup()
-    apri('35')
+    apri('35', 'storia')
     const dentro = within(await storia())
     expect(await dentro.findByRole('alert')).toHaveTextContent('Rete debole')
     expect(dentro.getByRole('link', { name: /SPAD/ })).toBeInTheDocument()
@@ -1097,7 +1145,7 @@ describe('SchedaPianta: note e foto nella storia', () => {
     vi.mocked(listaFoto).mockRejectedValueOnce(new TypeError('Failed to fetch'))
     fotoDb = [fotoDi('f1', { data: '2026-10-21', pianta_id: pianta(35).id })]
     const utente = userEvent.setup()
-    apri('35')
+    apri('35', 'storia')
     const dentro = within(await storia())
     expect(await dentro.findByRole('alert')).toHaveTextContent('Rete debole')
     expect(dentro.getByRole('link', { name: /SPAD/ })).toBeInTheDocument()
@@ -1107,16 +1155,16 @@ describe('SchedaPianta: note e foto nella storia', () => {
   })
 
   it('senza misure, note e foto dice che non c\'è nulla', async () => {
-    apri('35')
+    apri('35', 'storia')
     expect(within(await storia()).getByText('Ancora nessuna misura per questa pianta.')).toBeInTheDocument()
   })
 })
 
-describe('SchedaPianta: «Aggiungi nota»', () => {
-  it('porta all\'editor del Diario già collegato a questa pianta, con il ritorno alla scheda', async () => {
+describe('SchedaPianta: «Nota» e sola lettura', () => {
+  it('"Nota" porta all\'editor del Diario già collegato a questa pianta, con il ritorno alla scheda', async () => {
     const utente = userEvent.setup()
     apri('35')
-    await utente.click(await screen.findByRole('link', { name: 'Aggiungi nota' }))
+    await utente.click(await screen.findByRole('link', { name: 'Nota' }))
     expect(posizione()).toBe('/esperimenti/E/diario')
     expect(JSON.parse(screen.getByTestId('arrivo').textContent!)).toEqual({
       nuovaPerPianta: pianta(35).id, ritorno: `/esperimenti/E/piante/${pianta(35).id}`,
@@ -1126,6 +1174,42 @@ describe('SchedaPianta: «Aggiungi nota»', () => {
   it('c\'è anche se le misure non si caricano', async () => {
     vi.mocked(misurePianta).mockRejectedValue(new TypeError('Failed to fetch'))
     apri('35')
-    expect(await screen.findByRole('link', { name: 'Aggiungi nota' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Nota' })).toBeInTheDocument()
+  })
+
+  it('chi legge soltanto non ha "Misura", "Nota" e "Foto", nemmeno dalla cronologia', async () => {
+    vi.mocked(ruoloIn).mockResolvedValue('lettore')
+    apri('35', 'foto')
+    expect(await tasto('Dati pianta')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Misura' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Nota' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Foto/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('SchedaPianta: i pannelli', () => {
+  it('una storia lunga sta in un pannello che scorre, con "Chiudi" in fondo', async () => {
+    archivio = Array.from({ length: 28 }, (_, i) => spad(35, 40, `2026-10-${String(i + 1).padStart(2, '0')}`))
+    apri('35', 'storia')
+    await screen.findByRole('region', { name: 'Storia' })
+    expect(screen.getByRole('dialog')).toHaveClass('overflow-y-auto')
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Chiudi' })).toBeInTheDocument()
+  })
+
+  it('tornando dalla modifica di una misura la Storia è ancora aperta, anche se la misura non c\'è più', async () => {
+    const vecchia = misura(35, 'Termometro', { 'Temp aria': [22] }, '2026-10-21', '08:30')
+    archivio = [vecchia]
+    const utente = userEvent.setup()
+    const client = apri('35')
+    await utente.click(await tasto('Storia'))
+    await utente.click(await screen.findByRole('link', { name: /08:30 · Termometro/ }))
+    expect(posizione()).toBe(`/esperimenti/E/misure/${vecchia.id}`)
+
+    archivio = []
+    await act(async () => { await client.invalidateQueries() })
+    await utente.click(screen.getByRole('button', { name: 'Torna' }))
+    const storia = within(await screen.findByRole('region', { name: 'Storia' }))
+    expect(await storia.findByText('Ancora nessuna misura per questa pianta.')).toBeInTheDocument()
   })
 })

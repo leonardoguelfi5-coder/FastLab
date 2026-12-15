@@ -27,7 +27,7 @@ export function DatiPianta({ config, pianta }: { config: ConfigEsperimento; pian
 
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h3 id={id} className="text-label text-grafite-tenue uppercase">Dati della pianta</h3>
+      <h3 id={id} className="sr-only">Dati della pianta</h3>
       <dl className="border-t border-riga">
         <Voce nome="Etichetta" mono>{pianta.etichetta}</Voce>
         {trattamento && <Voce nome="Trattamento">{trattamento.etichetta}</Voce>}

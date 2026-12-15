@@ -24,17 +24,19 @@ interface GraficoInterattivoProps {
   altezza?: number
   /** Apre la nota nel Diario; senza, la nota si legge e basta. */
   onApriNota?: (nota: Nota) => void
+  /** La legenda è a richiesta. */
+  conLegenda?: boolean
 }
 
 /**
- * Il grafico dell'app: `GraficoSvg` alla larghezza del contenitore, con la legenda sotto e la riga "Lettura". Un tocco
+ * Il grafico dell'app: `GraficoSvg` alla larghezza del contenitore, con la legenda sotto (se chiesta) e la riga "Lettura". Un tocco
  * o un trascinamento sceglie la data più vicina (linea verticale sottile) e sotto compaiono data, valore ± ES e n di
  * ogni serie; un tocco in alto vicino al segno di una nota la sceglie, e sotto compare il testo con "Apri nel Diario".
  * Con il grafico a fuoco le frecce sinistra e destra scorrono le date (anche quelle delle sole note), Home ed End vanno
  * alla prima e all'ultima, Esc toglie la scelta. `touch-action: pan-y` lascia scorrere la pagina in verticale; la
  * tabella "Mostra i valori" resta l'alternativa accessibile.
  */
-export function GraficoInterattivo({ serie, note, scala, unita, titolo, altezza = ALTEZZA, onApriNota }: GraficoInterattivoProps) {
+export function GraficoInterattivo({ serie, note, scala, unita, titolo, altezza = ALTEZZA, onApriNota, conLegenda = false }: GraficoInterattivoProps) {
   const contenitore = useRef<HTMLDivElement>(null)
   const zona = useRef<HTMLDivElement>(null)
   const [larghezza, setLarghezza] = useState(LARGHEZZA_INIZIALE)
@@ -112,7 +114,7 @@ export function GraficoInterattivo({ serie, note, scala, unita, titolo, altezza 
         />
       </div>
 
-      <Legenda voci={imp.legenda} />
+      {conLegenda && <Legenda voci={imp.legenda} />}
 
       <div aria-live="polite" className="min-h-14">
         {lettura === null ? (

@@ -6,7 +6,7 @@ import { AppShell } from '@/components/AppShell'
 import { Caricamento } from '@/components/Caricamento'
 import { BannerData } from '@/components/BannerData'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
-import { VoceStrumento } from '@/components/VoceStrumento'
+import { TastoStrumento } from '@/components/oggi/TastoStrumento'
 import { PromemoriaOggi } from '@/components/note/PromemoriaOggi'
 import { Badge } from '@/components/ui/badge'
 import { righeStrumenti, type Giro } from '@/domain/giro'
@@ -84,10 +84,10 @@ function Strumenti({ espId, config, oggi }: { espId: string; config: ConfigEsper
   }
 
   return (
-    <ul aria-label="Strumenti" className="-mx-4 flex flex-col">
+    <ul aria-label="Strumenti" className="grid grid-cols-2 gap-3">
       {righe.map(riga => (
-        <li key={riga.strumento.id} className="border-b border-riga first:border-t">
-          <VoceStrumento
+        <li key={riga.strumento.id} className="flex">
+          <TastoStrumento
             strumento={riga.strumento}
             testo={testoStrumento(riga.giro, misureOggi.isPending, ultime, riga.strumento.id, oggi)}
             // Si parte dalla pianta giusta per la data su cui si registra (la riga dello stesso strumento a quella data).
@@ -131,9 +131,11 @@ function DaSistemare({ espId, config, oggi }: { espId: string; config: ConfigEsp
     <section aria-labelledby={idTitolo} className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h2 id={idTitolo} className="text-label text-grafite-tenue uppercase">Da sistemare</h2>
-        <p className="text-dato font-sans text-grafite-tenue">
-          Valori molto lontani dalla media del loro trattamento: forse un errore di battitura.
-        </p>
+        {voci.length > 0 && (
+          <p className="text-dato font-sans text-grafite-tenue">
+            Valori molto lontani dalla media del loro trattamento: forse un errore di battitura.
+          </p>
+        )}
       </div>
       {dati === undefined ? (
         misure.isError

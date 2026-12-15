@@ -51,6 +51,7 @@ function DatasetCaricato({ espId, config }: { espId: string; config: ConfigEsper
   const oggi = useOggi()
   const dalCampo = useCampoStore(s => s.dati(espId, oggi).strumentoId)
   const [mostraValori, setMostraValori] = useState(false)
+  const [mostraLegenda, setMostraLegenda] = useState(false)
   const [azzeramenti, setAzzeramenti] = useState(0)
 
   // Lo strumento di partenza: quello scelto in campo se è attivo, altrimenti il primo attivo (o, se sono tutti
@@ -143,6 +144,9 @@ function DatasetCaricato({ espId, config }: { espId: string; config: ConfigEsper
   const azioni = (
     <div className="flex flex-wrap gap-2">
       {vista?.tipo === 'grafico' && (
+        <Button type="button" variant="outline" size="sm" aria-expanded={mostraLegenda} onClick={() => setMostraLegenda(v => !v)}>Legenda</Button>
+      )}
+      {vista?.tipo === 'grafico' && (
         <Button type="button" variant="outline" size="sm" aria-expanded={mostraValori} onClick={() => setMostraValori(v => !v)}>Mostra i valori</Button>
       )}
       <Link to={percorsoEsporta(espId, ricerca)} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Scarica questa vista</Link>
@@ -178,9 +182,6 @@ function DatasetCaricato({ espId, config }: { espId: string; config: ConfigEsper
       ? <NessunDato conFiltri={conFiltri} onAzzera={azzera} />
       : (
         <>
-          <p className="font-mono text-dato tabular-nums text-grafite-tenue">
-            {didascalia(parametro.nome, parametro.unita, scelta.modo, voceParametro.scala ?? 'valore', scelta.piante.length)}
-          </p>
           {vista.oltre > 0 && (
             <p className={AVVISO}>
               {`Il grafico mostra le prime ${MASSIMO_PIANTE} piante, altre ${vista.oltre} non sono disegnate. Cerca meno piante per vederle tutte.`}
@@ -189,8 +190,11 @@ function DatasetCaricato({ espId, config }: { espId: string; config: ConfigEsper
           <GraficoInterattivo
             key={`${strumentoId}-${parametro.id}`}
             serie={vista.serie} note={noteDelleDate} scala={voceParametro.scala ?? 'valore'} unita={parametro.unita}
-            titolo={parametro.nome} onApriNota={apriNota}
+            titolo={parametro.nome} onApriNota={apriNota} conLegenda={mostraLegenda}
           />
+          <p className="font-mono text-dato tabular-nums text-grafite-tenue">
+            {didascalia(parametro.nome, parametro.unita, scelta.modo, voceParametro.scala ?? 'valore', scelta.piante.length)}
+          </p>
           {note.isError && (
             <div className="flex flex-wrap items-center gap-x-2">
               <p className={AVVISO}>Le note del Diario non si sono caricate, quindi non compaiono sul grafico.</p>

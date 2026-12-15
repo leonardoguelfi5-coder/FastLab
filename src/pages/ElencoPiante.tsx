@@ -1,14 +1,16 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { useConfig, useUltimeMisurePiante } from '@/api/query'
 import { AppShell } from '@/components/AppShell'
 import { Caricamento } from '@/components/Caricamento'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
 import { Espandibile } from '@/components/Espandibile'
-import { Scelta } from '@/components/Scelta'
 import { TestoErrore } from '@/components/TestoErrore'
+import { Pannello } from '@/components/Pannello'
+import { SceltaSingola } from '@/components/SceltaSingola'
 import { Button } from '@/components/ui/button'
+import { usePannello } from '@/lib/usePannello'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { filtraPiante, parametriMostrabili, parametroDiBase, ultimoValorePerPianta } from '@/domain/elencoPiante'
@@ -65,7 +67,7 @@ type Ultimi = { stato: 'caricano' } | { stato: 'mancano' } | { stato: 'pronti'; 
 function ElencoCaricato({ espId, config }: { espId: string; config: ConfigEsperimento }) {
   const navigate = useNavigate()
   const idRicerca = useId()
-  const idValore = useId()
+  const { aperto: pannello, apri, chiudi } = usePannello<'valore'>()
   const strumentoDelloStore = useCampoStore(s => s.dati(espId).strumentoId)
   const ultime = useUltimeMisurePiante(espId)
 
@@ -159,19 +161,12 @@ function ElencoCaricato({ espId, config }: { espId: string; config: ConfigEsperi
           />
         </form>
         {parametro && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={idValore}>Valore mostrato</Label>
-            <Scelta id={idValore} value={parametro.id} onChange={e => setSceltoId(e.target.value)}>
-              {gruppi.map(g => (
-                <optgroup key={g.strumento.id} label={g.strumento.nome}>
-                  {g.parametri.map(p => (
-                    <option key={p.id} value={p.id}>{p.unita ? `${p.nome} (${p.unita})` : p.nome}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </Scelta>
-          </div>
+          <Button type="button" variant="outline" aria-haspopup="dialog" onClick={() => apri('valore')} className="h-auto min-h-11 max-w-full self-start py-2 text-left whitespace-normal">
+            <SlidersHorizontal aria-hidden />
+            {`Valore: ${parametro.nome}`}
+          </Button>
         )}
+
         {ultime.isError && dati === undefined && parametro && (
           <div role="alert" className="flex flex-col items-start gap-1">
             <TestoErrore className="text-base">Gli ultimi valori non sono arrivati.</TestoErrore>
@@ -179,6 +174,25 @@ function ElencoCaricato({ espId, config }: { espId: string; config: ConfigEsperi
           </div>
         )}
       </div>
+
+      {parametro && (
+        <Pannello aperto={pannello === 'valore'} titolo="Valore mostrato" onChiudi={chiudi}>
+          <div className="flex flex-col gap-4">
+            {gruppi.map(g => (
+              <div key={g.strumento.id} className="flex flex-col gap-1">
+                <p aria-hidden className="text-label text-grafite-tenue uppercase">{g.strumento.nome}</p>
+                <SceltaSingola
+                  nome={g.strumento.nome}
+                  scelto={g.parametri.some(p => p.id === parametro.id) ? parametro.id : null}
+                  opzioni={g.parametri.map(p => ({ valore: p.id, testo: p.unita ? `${p.nome} (${p.unita})` : p.nome }))}
+                  onScegli={setSceltoId}
+                  onConferma={chiudi}
+                />
+              </div>
+            ))}
+          </div>
+        </Pannello>
+      )}
 
       {visibili.length === 0 ? (
         <p role="status" className="text-grafite-tenue">Nessuna pianta trovata.</p>

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { COLORI_GRAFICO, COLORI_SERIE, CORPO_TESTO, FONT_DATI, LARGHEZZA_CARATTERE, MARCATORI, tacche } from '@/domain/grafico'
+import { COLORI_GRAFICO, COLORI_SERIE, CORPO_TESTO, FONT_DATI, larghezzaTesto, MARCATORI, tacche } from '@/domain/grafico'
 import { modelloPer, pccDaLettura, type Curva, type CurveSubstrato } from '@/domain/pesatura/curva'
 import { nomeLettura } from '@/domain/pesatura/export'
 import { nomeDelVaso } from '@/domain/taratura/pesate'
@@ -31,7 +31,7 @@ function disponiLegenda(nomi: string[], larghezza: number): { x: number; riga: n
   let x = MARGINE
   let riga = 0
   for (const nome of nomi) {
-    const larghezzaVoce = 22 + nome.length * LARGHEZZA_CARATTERE + 18
+    const larghezzaVoce = 22 + larghezzaTesto(nome) + 18
     if (x > MARGINE && x + larghezzaVoce > larghezza - MARGINE) {
       x = MARGINE
       riga += 1
@@ -84,7 +84,7 @@ export function GraficoCurve({ gruppo, sensore, perImmagine = false, titolo = ''
   const apertura = (
     <>
       {perImmagine && fontIncorporato && (
-        <style>{`@font-face{font-family:"Atkinson Hyperlegible Mono Variable";src:url(${fontIncorporato}) format("woff2");font-weight:200 800;font-style:normal}`}</style>
+        <style>{`@font-face{font-family:"Figtree Variable";src:url(${fontIncorporato}) format("woff2");font-weight:300 900;font-style:normal}`}</style>
       )}
       <rect width={larghezza} height={altezza} fill={fondo} />
       {perImmagine && titolo && (

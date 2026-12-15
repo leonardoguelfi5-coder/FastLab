@@ -472,11 +472,10 @@ export function ModificaMisura() {
       indietro={alla ?? percorsoHome(espId)}
       onUscita={alla ? (evento, destinazione) => {
         // La freccia fa lo stesso ritorno del salvataggio, dopo aver chiesto se scartare le modifiche. La casa porta
-        // alla sua pagina, e chiede solo se c'è qualcosa da perdere.
+        // alla sua pagina al posto di questa (la modifica non resta nella cronologia).
         const freccia = destinazione === alla
-        if (!freccia && !modulo.current?.modificato) return
         evento.preventDefault()
-        const vai = freccia ? esci : () => navigate(destinazione)
+        const vai = freccia ? esci : () => navigate(destinazione, { replace: true })
         if (modulo.current?.modificato) setInAttesa({ esegui: vai })
         else vai()
       } : undefined}

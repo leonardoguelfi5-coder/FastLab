@@ -39,10 +39,23 @@ export const COLORI_GRAFICO = {
   rigaForte: '#c9d1ce', // --riga-forte: asse X, cursore e segni delle note
 } as const
 
-/** Il carattere dei numeri e delle etichette (src/index.css, `--font-mono`). */
-export const FONT_DATI = '"Atkinson Hyperlegible Mono Variable", ui-monospace, Consolas, monospace'
-/** La larghezza di un carattere monospazio a 11 px: serve a misurare etichette senza un DOM. */
-export const LARGHEZZA_CARATTERE = 6.95
+/** Il carattere dei numeri e delle etichette (src/index.css, `--font-mono`). Nel disegno le cifre vanno con `tabular-nums`. */
+export const FONT_DATI = '"Figtree Variable", system-ui, sans-serif'
+/**
+ * La larghezza in px di una scritta a 11 px, per misurare le etichette senza un DOM. Le lettere di Figtree non sono
+ * larghe uguali: si stima per gruppi, sempre per eccesso, così le voci non si sovrappongono.
+ */
+export function larghezzaTesto(testo: string): number {
+  let totale = 0
+  for (const c of testo) {
+    if ('MWmw%@'.includes(c)) totale += 10.8
+    else if ("iIljr.,:;|!'() ".includes(c)) totale += 3.8
+    else if (/\p{Lu}/u.test(c)) totale += 7.9
+    else if (/\d/.test(c)) totale += 7.1
+    else totale += 6.3
+  }
+  return totale
+}
 /** Il corpo del testo del grafico, in px. */
 export const CORPO_TESTO = 11
 
@@ -242,7 +255,7 @@ function disponiLegenda(
   let x = MARGINE
   let riga = 0
   const posizioni = voci.map(v => {
-    const larghezzaVoce = 14 + v.testo.length * LARGHEZZA_CARATTERE + 18
+    const larghezzaVoce = 14 + larghezzaTesto(v.testo) + 18
     if (x > MARGINE && x + larghezzaVoce > larghezza - MARGINE) { x = MARGINE; riga++ }
     const p = { x, riga }
     x += larghezzaVoce
@@ -319,7 +332,7 @@ export function impagina(serie: Serie[], noteDelleDate: NoteDellaData[], opzioni
   const unita = opzioni.scala === 'percentuale' ? '%' : opzioni.unita ?? null
   const etichetteY = dominio.valori.map((v, i) =>
     formattaNumero(v) + (i === dominio.valori.length - 1 && unita ? ` ${unita}` : ''))
-  const sinistra = tra(Math.ceil(Math.max(...etichetteY.map(e => e.length)) * LARGHEZZA_CARATTERE) + 12, 34, larghezza * 0.4)
+  const sinistra = tra(Math.ceil(Math.max(...etichetteY.map(larghezzaTesto))) + 12, 34, larghezza * 0.4)
   const destra = larghezza - 14
   const yDi = (v: number) => basso - ((v - dominio.min) / (dominio.max - dominio.min)) * (basso - alto)
 

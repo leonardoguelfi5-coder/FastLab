@@ -9,6 +9,7 @@ import { AppShell } from '@/components/AppShell'
 import { RigaStato } from '@/components/Caricamento'
 import { Conferma } from '@/components/Conferma'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
+import { Espandibile } from '@/components/Espandibile'
 import { NotaSessione } from '@/components/pesatura/NotaSessione'
 import { RiepilogoSessione } from '@/components/pesatura/RiepilogoSessione'
 import { scaricaPesatura } from '@/components/pesatura/scaricaPesatura'
@@ -88,6 +89,7 @@ function Contenuto({ espId, sessione, dati, config }: {
   const [occupato, setOccupato] = useState(false)
   const [errore, setErrore] = useState<string | null>(null)
   const [confermaElimina, setConfermaElimina] = useState(false)
+  const [riepilogoAperto, setRiepilogoAperto] = useState(false)
 
   const campioni = useMemo(() => dati.campioni.filter(c => c.sessione_id === sessione.id), [dati.campioni, sessione.id])
   const idCampioni = useMemo(() => new Set(campioni.map(c => c.id)), [campioni])
@@ -141,7 +143,6 @@ function Contenuto({ espId, sessione, dati, config }: {
       <header className="flex flex-col gap-1">
         <h1 className="text-headline text-grafite">{sessione.titolo}</h1>
         <p className="text-grafite-tenue">{formattaData(sessione.data)} · {NOMI_TIPO[sessione.tipo]} · {sessione.unita}</p>
-        <p className="text-base font-medium text-grafite">{TESTO_STATO[stato]}</p>
         <NotaSessione
           nota={sessione.nota}
           puoModificare={puoGestire}
@@ -169,15 +170,18 @@ function Contenuto({ espId, sessione, dati, config }: {
         </section>
       )}
 
-      <section aria-labelledby="titolo-riepilogo" className="flex flex-col gap-3">
-        <h2 id="titolo-riepilogo" className="text-title text-grafite">Riepilogo</h2>
-        <RiepilogoSessione
-          sessione={sessione} campioni={campioni} pesi={pesi} piante={piante} trattamenti={trattamenti}
-          apri={permessi.puoMisurare
-            ? (campione, replica) => percorsoPesata(espId, sessione.id, faseDaAprire(sessione, campione, replica, pesi), { campione, replica })
-            : undefined}
-        />
-      </section>
+      <ul className="-mx-4 flex flex-col border-t border-riga">
+        <Espandibile titolo="Riepilogo" riassunto={TESTO_STATO[stato]} aperto={riepilogoAperto} onCambia={() => setRiepilogoAperto(v => !v)}>
+          <div role="region" aria-label="Riepilogo">
+            <RiepilogoSessione
+              sessione={sessione} campioni={campioni} pesi={pesi} piante={piante} trattamenti={trattamenti}
+              apri={permessi.puoMisurare
+                ? (campione, replica) => percorsoPesata(espId, sessione.id, faseDaAprire(sessione, campione, replica, pesi), { campione, replica })
+                : undefined}
+            />
+          </div>
+        </Espandibile>
+      </ul>
 
       <section aria-labelledby="titolo-azioni" className="flex flex-col gap-3">
         <h2 id="titolo-azioni" className="text-title text-grafite">Esporta e gestisci</h2>

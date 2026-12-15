@@ -16,6 +16,8 @@ type Modo = 'cc' | 'lettura'
 interface CalcolatoreProps {
   gruppi: CurveSubstrato[]
   sensore: Sensore
+  /** Dentro una tendina che ha già il suo titolo: qui resta solo per chi usa il lettore di schermo. */
+  senzaTitolo?: boolean
 }
 
 const FUORI_CAMPO = 'fuori dai valori misurati'
@@ -34,7 +36,7 @@ function Avviso() {
  * lettura e esce la % CC. Per ogni substrato: la curva media e una riga per vaso. Un valore oltre le letture misurate è
  * estrapolato: lo dice a parole.
  */
-export function Calcolatore({ gruppi, sensore }: CalcolatoreProps) {
+export function Calcolatore({ gruppi, sensore, senzaTitolo = false }: CalcolatoreProps) {
   const idTitolo = useId()
   const [modo, setModo] = useState<Modo>('cc')
   const [valore, setValore] = useState<number | null>(null)
@@ -53,7 +55,7 @@ export function Calcolatore({ gruppi, sensore }: CalcolatoreProps) {
 
   return (
     <section aria-labelledby={idTitolo} className="flex flex-col gap-4">
-      <h2 id={idTitolo} className="text-title text-grafite">Calcolatore</h2>
+      <h2 id={idTitolo} className={senzaTitolo ? 'sr-only' : 'text-title text-grafite'}>Calcolatore</h2>
       <SceltaSingola
         nome="Che cosa conosci"
         opzioni={[

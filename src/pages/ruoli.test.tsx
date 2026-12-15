@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -147,24 +147,24 @@ describe('scheda della pianta per ruolo', () => {
   it('il rilevatore misura, scrive note e aggiunge foto', async () => {
     vi.mocked(ruoloIn).mockResolvedValue('rilevatore')
     scheda()
-    expect(await screen.findByRole('button', { name: 'Misura questa pianta' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Aggiungi nota' })).toBeInTheDocument()
-    expect(screen.getByText('Aggiungi foto', { exact: false })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Misura' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Nota' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Foto' })).toBeInTheDocument()
   })
 
-  it('il lettore non ha "Misura questa pianta", "Aggiungi nota" né "Aggiungi foto": c\'è la frase', async () => {
+  it('il lettore non ha "Misura", "Nota" né "Foto": c\'è la frase', async () => {
     vi.mocked(ruoloIn).mockResolvedValue('lettore')
     scheda()
     expect(await screen.findByText(/Solo lettura: in questo esperimento/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Misura questa pianta' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Aggiungi nota' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Aggiungi foto', { exact: false })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Misura' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Nota' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Foto' })).not.toBeInTheDocument()
   })
 
   it('ruolo ignoto: tutto resta, come per il proprietario', async () => {
     vi.mocked(ruoloIn).mockRejectedValue(new TypeError('Failed to fetch'))
     scheda()
-    expect(await screen.findByRole('button', { name: 'Misura questa pianta' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Misura' })).toBeInTheDocument()
   })
 })
 
@@ -304,13 +304,20 @@ describe('elenco esperimenti per ruolo', () => {
     id, nome: `Esp ${id}`, stato: 'in_corso' as const, data_inizio: null, n_piante: 4, n_trattamenti: 2, ultima_data: null, piante_ultima_data: 0, ruolo,
   })
 
-  it('sotto il nome, per quelli condivisi, "Rilevatore" o "Lettore"; per i propri nulla', async () => {
+  it('nel pannello di ognuno, per quelli condivisi, "Rilevatore" o "Lettore"; per i propri nulla', async () => {
     vi.mocked(listaEsperimenti).mockResolvedValue([riga('a', 'proprietario'), riga('b', 'rilevatore'), riga('c', 'lettore')])
+    const utente = userEvent.setup()
     apri('/', '/', <Esperimenti />)
     await screen.findByText('Esp b')
-    expect(screen.getByText('Rilevatore')).toBeInTheDocument()
-    expect(screen.getByText('Lettore')).toBeInTheDocument()
-    expect(screen.queryByText('Proprietario')).not.toBeInTheDocument()
+    for (const [id, ruolo] of [['a', null], ['b', 'Rilevatore'], ['c', 'Lettore']] as const) {
+      await utente.click(screen.getByRole('button', { name: `Altre azioni per Esp ${id}` }))
+      const aperto = await screen.findByRole('dialog', { name: `Esp ${id}` })
+      if (ruolo) expect(within(aperto).getByText(ruolo)).toBeInTheDocument()
+      else expect(within(aperto).queryByText(/Rilevatore|Lettore/)).not.toBeInTheDocument()
+      expect(within(aperto).queryByText('Proprietario')).not.toBeInTheDocument()
+      await utente.click(within(aperto).getByRole('button', { name: 'Chiudi' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
   })
 })
 

@@ -113,7 +113,7 @@ export function StoriaPianta({ espId, config, pianta, misure }: StoriaPiantaProp
 
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h3 id={id} className="text-label text-grafite-tenue uppercase">Storia</h3>
+      <h3 id={id} className="sr-only">Storia</h3>
       {note.isError && note.data === undefined && (
         <ErroreConRiprova errore={note.error} onRiprova={() => void note.refetch()} />
       )}

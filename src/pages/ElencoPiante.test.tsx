@@ -156,27 +156,36 @@ describe('ElencoPiante: i trattamenti', () => {
   })
 })
 
+const tastoValore = () => screen.findByRole('button', { name: /^Valore:/ })
+
 describe('ElencoPiante: il valore mostrato e le medie', () => {
-  it('di base è il primo parametro del primo strumento attivo; le opzioni sono i soli parametri numerici, per strumento', async () => {
+  it('di base è il primo parametro del primo strumento attivo; le scelte sono i soli parametri numerici, per strumento', async () => {
+    const utente = userEvent.setup()
     vaiAllaPagina()
-    const scelta = await screen.findByRole('combobox', { name: 'Valore mostrato' })
-    expect(scelta).toHaveValue(parametro('Temp aria').id)
-    const gruppi = within(scelta).getAllByRole('group')
-    expect(gruppi.map(g => g.getAttribute('label'))).toEqual(['Termometro', 'SPAD', 'Metro', 'Tabella fenologica'])
-    const opzioni = within(scelta).getAllByRole('option').map(o => o.textContent)
-    expect(opzioni).toEqual(['Temp aria (°C)', 'Temp pianta (°C)', 'SPAD', 'Altezza (cm)', 'N palchi totali', 'N fiori fioriti', 'N frutti', 'N frutti invaiati'])
+    const tasto = await tastoValore()
+    expect(tasto).toHaveTextContent('Valore: Temp aria')
+    await utente.click(tasto)
+    const pannello = within(await screen.findByRole('dialog', { name: 'Valore mostrato' }))
+    expect(pannello.getAllByRole('radiogroup').map(g => g.getAttribute('aria-label'))).toEqual(['Termometro', 'SPAD', 'Metro', 'Tabella fenologica'])
+    expect(pannello.getAllByRole('radio').map(o => o.textContent)).toEqual(['Temp aria (°C)', 'Temp pianta (°C)', 'SPAD', 'Altezza (cm)', 'N palchi totali', 'N fiori fioriti', 'N frutti', 'N frutti invaiati'])
+    expect(pannello.getByRole('radio', { name: 'Temp aria (°C)' })).toBeChecked()
+  })
+
+  it('il tasto del valore va a capo con un nome lungo (a 320 px non esce dallo schermo)', async () => {
+    vaiAllaPagina()
+    expect(await tastoValore()).toHaveClass('whitespace-normal', 'h-auto')
   })
 
   it('di base segue lo strumento scelto nello store', async () => {
     useCampoStore.getState().setStrumento('E', strumento('SPAD').id)
     vaiAllaPagina()
-    expect(await screen.findByRole('combobox', { name: 'Valore mostrato' })).toHaveValue(parametro('SPAD').id)
+    expect(await tastoValore()).toHaveTextContent('Valore: SPAD')
   })
 
   it('uno strumento dello store senza parametri numerici lascia il primo strumento', async () => {
     useCampoStore.getState().setStrumento('E', 'non-esiste')
     vaiAllaPagina()
-    expect(await screen.findByRole('combobox', { name: 'Valore mostrato' })).toHaveValue(parametro('Temp aria').id)
+    expect(await tastoValore()).toHaveTextContent('Valore: Temp aria')
   })
 
   it('ogni blocco dice la media degli ultimi valori delle sue piante e quante ne hanno uno', async () => {
@@ -222,7 +231,10 @@ describe('ElencoPiante: il valore mostrato e le medie', () => {
     vi.mocked(ultimeMisurePiante).mockResolvedValue([temperatura(1, 24), spad(1, 40), spad(2, 44)])
     vaiAllaPagina()
     await vi.waitFor(async () => expect(await blocco('Controllo')).toHaveTextContent('Temp aria 24 °C · 1/14'))
-    await utente.selectOptions(screen.getByRole('combobox', { name: 'Valore mostrato' }), parametro('SPAD').id)
+    await utente.click(await tastoValore())
+    await utente.click(await screen.findByRole('radio', { name: 'SPAD' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await tastoValore()).toHaveTextContent('Valore: SPAD')
     expect(await blocco('Controllo')).toHaveTextContent('SPAD 42 · 2/14')
   })
 
@@ -252,7 +264,7 @@ describe('ElencoPiante: il valore mostrato e le medie', () => {
     const b = await blocco('Controllo')
     expect(b).toHaveTextContent('14 piante')
     expect(b.textContent).not.toMatch(/·/)
-    expect(screen.queryByRole('combobox', { name: 'Valore mostrato' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Valore:/ })).not.toBeInTheDocument()
   })
 })
 

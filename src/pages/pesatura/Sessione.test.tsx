@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
@@ -68,7 +68,16 @@ function PaginaTaratura() {
   return <p>Pagina della Taratura {sessioneId}</p>
 }
 
-const titolo = () => screen.findByRole('heading', { level: 2, name: 'Riepilogo' })
+/** Apre la tendina (se è chiusa) e dà il suo tasto. */
+const apriTendina = (nome: string) => {
+  const tasto = screen.getByRole('button', { name: new RegExp(`^${nome}`) })
+  if (tasto.getAttribute('aria-expanded') === 'false') fireEvent.click(tasto)
+  return tasto
+}
+const titolo = async () => {
+  await screen.findByRole('button', { name: /^Riepilogo/ })
+  return apriTendina('Riepilogo')
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -85,6 +94,16 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('Sessione', () => {
+  it('il riepilogo si apre toccandolo', async () => {
+    const u = apri()
+    const tasto = await screen.findByRole('button', { name: /^Riepilogo/ })
+    expect(tasto).toHaveAttribute('aria-expanded', 'false')
+    expect(tasto).toHaveTextContent('Completa')
+    expect(screen.queryByText('P12 · A')).not.toBeInTheDocument()
+    await u.click(tasto)
+    expect(screen.getByText('P12 · A')).toBeInTheDocument()
+  })
+
   it('l\'intestazione ha titolo, data, nota e stato', async () => {
     apri()
     await titolo()

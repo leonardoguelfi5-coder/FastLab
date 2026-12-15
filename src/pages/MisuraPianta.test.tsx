@@ -259,6 +259,25 @@ describe('MisuraPianta: senza rete (Piano E, Task E7)', () => {
 })
 
 describe('MisuraPianta: intestazione', () => {
+  it('la freccia verso la mappa prende il posto della pianta nella cronologia', async () => {
+    const utente = userEvent.setup()
+    apri('1')
+    await screen.findByRole('heading', { level: 1, name: 'SPAD' })
+    await utente.click(screen.getByRole('link', { name: 'Indietro' }))
+    expect(screen.getByTestId('posizione')).toHaveTextContent(`/esperimenti/E/misura/${idStrumento('SPAD')}`)
+    await utente.click(screen.getByRole('button', { name: 'Indietro di sistema' }))
+    expect(screen.getByTestId('posizione').textContent).toBe('/esperimenti/E/misura')
+  })
+
+  it('arrivando dalla mappa la freccia torna indietro di una voce', async () => {
+    const utente = userEvent.setup()
+    apri('1', 'SPAD', { pathname: percorso('SPAD', '1'), state: { daMappa: true } })
+    await screen.findByRole('heading', { level: 1, name: 'SPAD' })
+    await utente.click(screen.getByRole('link', { name: 'Indietro' }))
+    // La voce prima, nella prova, è la scelta dello strumento: non è stata aggiunta la mappa.
+    expect(screen.getByTestId('posizione').textContent).toBe('/esperimenti/E/misura')
+  })
+
   it('ha lo strumento come titolo, la freccia verso la mappa, "Pianta #1" con il trattamento e i soli campi dello strumento', async () => {
     apri('1')
     await pronta()

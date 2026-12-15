@@ -146,9 +146,10 @@ function MisuraCaricata({
   // Prende il posto della pianta attuale come "Salva e vai" (il gesto indietro esce dal giro), e con valori non salvati
   // chiede prima se scartarli. La pianta attuale non è un salto: il foglio si chiude e i valori scritti restano
   // (scartarli cancellerebbe la bozza lasciandoli a schermo).
+  const daMappa = (useLocation().state as ArrivoScheda | null)?.daMappa
   const vaiA = (scelta: Pianta) => {
     if (scelta.id === piantaId) return
-    conferma(() => navigate(percorsoMisuraPianta(espId, strumento.id, scelta.id), { replace: true }))
+    conferma(() => navigate(percorsoMisuraPianta(espId, strumento.id, scelta.id), { replace: true, state: { daMappa } satisfies ArrivoScheda }))
   }
   if (!pianta) {
     // Lo strumento c'è: si torna a scegliere da dove ripartire, non "un altro" strumento.
@@ -245,6 +246,7 @@ export function MisuraPianta() {
   // Si caricano insieme alla configurazione, non dopo.
   const misure = useMisurePianta(piantaId)
   const { oggi, conferma, onModifiche, onUscita, dialogo } = useModuloProtetto(espId)
+  const navigate = useNavigate()
   const dataRilievo = useCampoStore(s => s.dati(espId, oggi).dataRilievo)
   const misureGiorno = useMisureGiorno(espId, dataRilievo)
   const setStrumento = useCampoStore(s => s.setStrumento)
@@ -264,12 +266,20 @@ export function MisuraPianta() {
   // Misurando dalla scheda della pianta, indietro riporta alla scheda e non alla mappa del giro.
   const location = useLocation()
   const daScheda = (location.state as ArrivoScheda | null)?.daScheda === true
+  const daMappa = (location.state as ArrivoScheda | null)?.daMappa === true
   const verso = daScheda ? percorsoPianta(espId, piantaId) : percorsoMappaGiro(espId, strumentoId)
+  // Verso la mappa la pianta non resta nella cronologia: se si viene dalla mappa si torna indietro, altrimenti la
+  // mappa prende il suo posto. Così dalla mappa freccia e tasto indietro del telefono vanno nello stesso posto.
+  const uscita: typeof onUscita = (evento, destinazione) => {
+    if (daScheda || destinazione !== verso) return onUscita(evento, destinazione)
+    evento.preventDefault()
+    conferma(() => void (daMappa ? navigate(-1) : navigate(verso, { replace: true })))
+  }
   return (
     <AppShell
       titolo={attivo ? attivo.nome : 'Misura'}
       indietro={verso}
-      onUscita={onUscita}
+      onUscita={uscita}
     >
       {dati === undefined ? (
         senzaRete

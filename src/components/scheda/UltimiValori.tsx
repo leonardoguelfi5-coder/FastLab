@@ -14,18 +14,15 @@ interface ConfrontoProps {
   config: ConfigEsperimento
   pianta: Pianta
   riga: RigaRiepilogo
-  /** Il nome del parametro in testa alla riga, quando il blocco ha più di un numero da confrontare. */
-  conNome: boolean
 }
 
 /**
- * Il confronto con il trattamento, molto discreto (spec §4, "Statistiche invadenti"): una riga in grafite tenue sotto
- * il blocco, la media delle altre piante del trattamento nella data dell'ultimo valore; e un segno, a parole, solo se
- * la pianta è molto fuori dal gruppo. Servono le misure di quella data: finché non arrivano (o se non arrivano) non si
- * mostra nulla, mai un numero finto. Un componente a parte perché la richiesta è una per riga, ma uguale per ogni riga
- * della stessa data (la cache di React Query la condivide).
+ * Il confronto con il trattamento, molto discreto (spec §4, "Statistiche invadenti"): sotto il valore "media 40", la media
+ * delle altre piante del trattamento nella data dell'ultimo valore (a chi non vede si legge la frase intera); e un segno,
+ * a parole, solo se la pianta è molto fuori dal gruppo. Servono le misure di quella data: finché non arrivano (o se non
+ * arrivano) non si mostra nulla, mai un numero finto. La richiesta è una per data (la cache di React Query la condivide).
  */
-function Confronto({ espId, config, pianta, riga, conNome }: ConfrontoProps) {
+function Confronto({ espId, config, pianta, riga }: ConfrontoProps) {
   const giorno = useMisureGiorno(espId, riga.ultimo.data)
   const confronto = useMemo(
     () => (giorno.data ? confrontoTrattamento(config, riga.parametro, giorno.data, pianta.id, riga.ultimo.data) : null),
@@ -39,21 +36,18 @@ function Confronto({ espId, config, pianta, riga, conNome }: ConfrontoProps) {
   // Senza altre piante con un valore quel giorno non c'è nulla da confrontare.
   if (!confronto || confronto.media === null) return null
   const trattamento = config.trattamenti.find(t => t.id === pianta.trattamento_id)
-  const di = `${trattamento ? ` ${trattamento.etichetta}` : ''} il ${formattaGiornoMese(riga.ultimo.data)}`
+  const media = formattaConUnita(confronto.media, decimali, riga.parametro.unita)
 
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-label font-normal tabular-nums text-grafite-tenue">
-      <span>
-        {conNome
-          ? `Media del trattamento${di}, ${riga.parametro.nome}: ${formattaConUnita(confronto.media, decimali, riga.parametro.unita)}`
-          : `Media del trattamento${di}: ${formattaConUnita(confronto.media, decimali, riga.parametro.unita)}`}
-      </span>
+    <p className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 pb-2 text-label font-normal tabular-nums text-grafite-tenue">
       {confronto.fuori && (
         <Badge variant="attenzione" className="font-sans">
           <TriangleAlert aria-hidden />
           fuori dal gruppo
         </Badge>
       )}
+      <span aria-hidden="true">{`media ${media}`}</span>
+      <span className="sr-only">{`Media del trattamento${trattamento ? ` ${trattamento.etichetta}` : ''} il ${formattaGiornoMese(riga.ultimo.data)}: ${media}`}</span>
     </p>
   )
 }
@@ -95,7 +89,7 @@ function testoValore(riga: RigaRiepilogo): string {
 }
 
 /** Una riga di quaderno su tre colonne: parametro | valore a destra, in colonna | variazione. */
-function RigaValore({ riga }: { riga: RigaRiepilogo }) {
+function RigaValore({ espId, config, pianta, riga }: ConfrontoProps) {
   const idDettaglio = useId()
   const [aperta, setAperta] = useState(false)
   const nome = (
@@ -140,6 +134,8 @@ function RigaValore({ riga }: { riga: RigaRiepilogo }) {
         {' '}
         <Variazione riga={riga} />
       </div>
+      {/* Le liste (i palchi) sono un conteggio: non si confrontano con il trattamento. */}
+      {riga.parametro.tipo === 'numero' && <Confronto espId={espId} config={config} pianta={pianta} riga={riga} />}
       {riga.dettaglio !== null && aperta && (
         <p id={idDettaglio} className="break-words whitespace-pre-line pb-2.5 font-mono text-dato tabular-nums text-grafite">
           {riga.dettaglio}
@@ -159,14 +155,12 @@ interface BloccoStrumentoProps {
 
 /**
  * Uno strumento: icona e nome come intestazione con la data dell'ultimo valore e da quanto è, le righe dei suoi
- * parametri e, a parte sotto, la media del trattamento dei numeri.
+ * parametri (sotto ogni numero, la media del trattamento).
  */
 function BloccoStrumento({ espId, config, pianta, oggi, blocco }: BloccoStrumentoProps) {
   const id = useId()
   const { strumento } = blocco
   const fa = daQuantoBreve(blocco.data, oggi)
-  // Le liste (i palchi) sono un conteggio: non si confrontano con il trattamento.
-  const numeri = blocco.righe.filter(r => r.parametro.tipo === 'numero')
   return (
     <li>
       <div className="flex items-baseline justify-between gap-3 pb-1">
@@ -179,15 +173,8 @@ function BloccoStrumento({ espId, config, pianta, oggi, blocco }: BloccoStrument
         </span>
       </div>
       <ul aria-labelledby={id} className="border-t border-riga">
-        {blocco.righe.map(riga => <RigaValore key={riga.parametro.id} riga={riga} />)}
+        {blocco.righe.map(riga => <RigaValore key={riga.parametro.id} espId={espId} config={config} pianta={pianta} riga={riga} />)}
       </ul>
-      {numeri.length > 0 && (
-        <div className="flex flex-col gap-1 pt-2">
-          {numeri.map(riga => (
-            <Confronto key={riga.parametro.id} espId={espId} config={config} pianta={pianta} riga={riga} conNome={numeri.length > 1} />
-          ))}
-        </div>
-      )}
     </li>
   )
 }
@@ -213,7 +200,7 @@ export function UltimiValori({ espId, config, pianta, misure, oggi }: UltimiValo
 
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h3 id={id} className="text-label text-grafite-tenue uppercase">Ultimi valori</h3>
+      <h3 id={id} className="sr-only">Ultimi valori</h3>
       {blocchi.length === 0 ? (
         <p className="text-grafite-tenue">Ancora nessun valore da mostrare.</p>
       ) : (

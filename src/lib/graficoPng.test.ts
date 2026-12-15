@@ -145,15 +145,15 @@ describe('fontDati', () => {
     expect(fetchFinto).toHaveBeenCalledTimes(1)
   })
 
-  it('legge il file di Atkinson Hyperlegible Mono', async () => {
+  it('legge il file di Figtree', async () => {
     const fetchFinto = vi.fn<(url: string) => Promise<Response>>(async () => new Response(new Uint8Array([1]), { status: 200 }))
     vi.stubGlobal('fetch', fetchFinto)
     const { fontDati } = await import('./graficoPng')
     await fontDati()
-    expect(String(fetchFinto.mock.calls[0][0])).toContain('atkinson-hyperlegible-mono')
+    expect(String(fetchFinto.mock.calls[0][0])).toContain('figtree-latin')
   })
 
-  it('se la lettura fallisce dà null (l\'immagine ripiega su un monospazio di sistema)', async () => {
+  it('se la lettura fallisce dà null (l\'immagine ripiega sul carattere di sistema)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
     const { fontDati } = await import('./graficoPng')
     expect(await fontDati()).toBeNull()

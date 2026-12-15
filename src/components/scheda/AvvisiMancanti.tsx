@@ -17,12 +17,17 @@ interface AvvisiMancantiProps {
  * (mai solo colore). Servono le ultime date degli strumenti nell'esperimento: finché non arrivano, o se non arrivano,
  * non si dice nulla: è un aiuto, non una condizione per usare la scheda.
  */
-export function AvvisiMancanti({ espId, config, misure, oggi }: AvvisiMancantiProps) {
+/** Le frasi dei dati mancanti; senza le misure della pianta o le date degli strumenti, nessuna (mai un allarme a caso). */
+export function useAvvisiMancanti(espId: string, config: ConfigEsperimento, misure: Misura[] | undefined, oggi: string): string[] {
   const ultime = useUltimeMisure(espId)
-  const avvisi = useMemo(
-    () => (ultime.data ? avvisiMancanti(config, misure, ultime.data, oggi) : []),
+  return useMemo(
+    () => (ultime.data && misure ? avvisiMancanti(config, misure, ultime.data, oggi) : []),
     [ultime.data, config, misure, oggi],
   )
+}
+
+export function AvvisiMancanti({ espId, config, misure, oggi }: AvvisiMancantiProps) {
+  const avvisi = useAvvisiMancanti(espId, config, misure, oggi)
   if (avvisi.length === 0) return null
 
   return (

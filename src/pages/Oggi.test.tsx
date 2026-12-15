@@ -179,6 +179,15 @@ describe('Oggi: gli strumenti', () => {
     expect(riga('SPAD').querySelector('[aria-hidden] svg, svg[aria-hidden]')).not.toBeNull()
   })
 
+  it('ogni strumento è un tasto in griglia, con il progresso come descrizione', async () => {
+    vi.mocked(misureDelGiorno).mockResolvedValue(misureDi('SPAD', 34))
+    vaiAllaPagina()
+    const elenco = await aspettaStrumenti()
+    expect(elenco).toHaveClass('grid', 'grid-cols-2')
+    await vi.waitFor(() => expect(riga('SPAD')).toHaveAccessibleDescription(/^34\//))
+    expect(riga('SPAD')).toHaveClass('rounded-3xl')
+  })
+
   it('senza strumenti attivi dice che non ce ne sono e rimanda alle Impostazioni', async () => {
     for (const s of config.strumenti) s.archiviato = true
     vaiAllaPagina()
@@ -319,9 +328,16 @@ describe('Oggi: da sistemare', () => {
   const sezione = () => screen.findByRole('region', { name: 'Da sistemare' })
 
   it('spiega in breve cosa sono i valori da sistemare', async () => {
+    vi.mocked(misureDelGiorno).mockResolvedValue(controlloConUnaStonata())
     vaiAllaPagina()
     await aspettaStrumenti()
-    expect(screen.getByText('Valori molto lontani dalla media del loro trattamento: forse un errore di battitura.')).toBeInTheDocument()
+    expect(await screen.findByText('Valori molto lontani dalla media del loro trattamento: forse un errore di battitura.')).toBeInTheDocument()
+  })
+
+  it('senza valori da controllare non c\'è la spiegazione', async () => {
+    vaiAllaPagina()
+    expect(await screen.findByText('Nessun valore da controllare.')).toBeInTheDocument()
+    expect(screen.queryByText(/forse un errore di battitura/)).not.toBeInTheDocument()
   })
 
   it('senza valori sospetti dice "Nessun valore da controllare."', async () => {
