@@ -171,6 +171,11 @@ describe('ElencoPiante: il valore mostrato e le medie', () => {
     expect(pannello.getByRole('radio', { name: 'Temp aria (°C)' })).toBeChecked()
   })
 
+  it('il tasto del valore va a capo con un nome lungo (a 320 px non esce dallo schermo)', async () => {
+    vaiAllaPagina()
+    expect(await tastoValore()).toHaveClass('whitespace-normal', 'h-auto')
+  })
+
   it('di base segue lo strumento scelto nello store', async () => {
     useCampoStore.getState().setStrumento('E', strumento('SPAD').id)
     vaiAllaPagina()

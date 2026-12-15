@@ -122,3 +122,15 @@ describe('Pannello', () => {
     expect(posizione()).toBe('/home')
   })
 })
+
+describe('Pannello: forma', () => {
+  it('non usa transform per centrarsi su schermi larghi (un visore dentro non resterebbe chiuso nel pannello)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/p?pannello=1']}>
+        <Pannello aperto titolo="Prova" onChiudi={() => {}}><p>dentro</p></Pannello>
+      </MemoryRouter>,
+    )
+    const finestra = (await screen.findByRole('dialog', { name: 'Prova' })) as HTMLElement
+    expect(finestra.className).not.toMatch(/translate-x/)
+  })
+})

@@ -161,7 +161,7 @@ function ElencoCaricato({ espId, config }: { espId: string; config: ConfigEsperi
           />
         </form>
         {parametro && (
-          <Button type="button" variant="outline" aria-haspopup="dialog" onClick={() => apri('valore')} className="self-start">
+          <Button type="button" variant="outline" aria-haspopup="dialog" onClick={() => apri('valore')} className="h-auto min-h-11 max-w-full self-start py-2 text-left whitespace-normal">
             <SlidersHorizontal aria-hidden />
             {`Valore: ${parametro.nome}`}
           </Button>

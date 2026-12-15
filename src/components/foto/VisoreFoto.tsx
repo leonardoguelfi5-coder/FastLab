@@ -61,10 +61,13 @@ export function VisoreFoto({ espId, config, foto, posizione, totale, url, urlLet
   useEffect(() => {
     const prima = document.activeElement instanceof HTMLElement ? document.activeElement : null
     radice.current?.focus()
+    // Dentro un pannello la pagina è già bloccata dal pannello: il visore non la blocca né la sblocca, altrimenti
+    // chiudendosi dopo il pannello (il gesto indietro) la rimetterebbe bloccata per sempre.
+    const giaBloccata = [document.body.style.overflow, document.body.style.overflowY, getComputedStyle(document.body).overflowY].includes('hidden')
     const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    if (!giaBloccata) document.body.style.overflow = 'hidden'
     return () => {
-      document.body.style.overflow = overflow
+      if (!giaBloccata) document.body.style.overflow = overflow
       // Il fuoco torna alla miniatura da cui si è partiti, salvo che chi ha aperto il visore dica altrimenti (eliminata
       // l'ultima foto quella miniatura sta per sparire): mai sul body.
       const dopo = fuocoDopoRef.current?.() ?? (prima?.isConnected ? prima : null)
