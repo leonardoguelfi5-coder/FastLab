@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useConfig, useMisureGiorno } from '@/api/query'
 import { AppShell } from '@/components/AppShell'
 import { BannerData } from '@/components/BannerData'
 import { BarraAzioni } from '@/components/BarraAzioni'
+import type { ArrivoScheda } from '@/components/scheda/ModuloOggi'
 import { Caricamento, RigaStato, SENZA_RETE_ESPERIMENTO } from '@/components/Caricamento'
 import { ErroreConRiprova } from '@/components/ErroreConRiprova'
 import { GrigliaPiante } from '@/components/giro/GrigliaPiante'
@@ -11,6 +12,7 @@ import { AvvisoGiro } from '@/components/scheda/AvvisoGiro'
 import { Button } from '@/components/ui/button'
 import { celleGriglia, prossimaDaMisurare, riepilogoGiro, statiPiante, type StatoPianta } from '@/domain/giro'
 import type { ConfigEsperimento, Strumento } from '@/domain/tipi'
+import { formattaData } from '@/lib/date'
 import { useLetturaInAnticipo } from '@/lib/letturaInAnticipo'
 import { percorsoFineGiro, percorsoMisuraPianta, percorsoNuovaMisura } from '@/lib/percorsi'
 import { SOLO_LETTURA_MISURE } from '@/lib/ruoli'
@@ -26,14 +28,17 @@ function MappaCaricata({ espId, config, strumento }: { espId: string; config: Co
   const misure = useMisureGiorno(espId, dataRilievo)
   const datiGiorno = misure.data
   const senzaRete = useSenzaRete()
-  // Senza le misure del giorno gli stati non si inventano: niente griglia, ma il giro parte lo stesso dalla prima.
+  // Senza le misure del giorno gli stati non si inventano: niente griglia, ma il giro parte lo stesso dalla prima
+  // (non mentre stanno ancora arrivando: tra un attimo la prima da fare potrebbe essere un'altra).
+  const inArrivo = !datiGiorno && misure.isPending && !senzaRete
   const stati = useMemo(
     () => (datiGiorno ? statiPiante(strumento, config.parametri, datiGiorno, config.piante) : null),
     [datiGiorno, strumento, config],
   )
   const riepilogo = stati ? riepilogoGiro(config.piante, stati, ordineGiro) : null
   const prossima = prossimaDaMisurare(config.piante, stati ?? new Map<string, StatoPianta>(), null, ordineGiro)
-  const vaiA = (piantaId: string) => void navigate(percorsoMisuraPianta(espId, strumento.id, piantaId))
+  const arrivo: ArrivoScheda = { daMappa: true }
+  const vaiA = (piantaId: string) => void navigate(percorsoMisuraPianta(espId, strumento.id, piantaId), { state: arrivo })
   const incomplete = riepilogo?.incomplete.length ?? 0
 
   return (
@@ -47,12 +52,17 @@ function MappaCaricata({ espId, config, strumento }: { espId: string; config: Co
       )}
       {stati ? (
         <GrigliaPiante celle={celleGriglia(config.piante, stati, null, ordineGiro)} onScegli={p => vaiA(p.id)} />
-      ) : misure.isPending && !senzaRete ? (
+      ) : inArrivo ? (
         <Caricamento />
       ) : (
-        <p className="text-grafite-tenue">Le misure di oggi non sono ancora arrivate.</p>
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-grafite-tenue">
+            {`Le misure ${dataRilievo === oggi ? 'di oggi' : `del ${formattaData(dataRilievo)}`} non sono ancora arrivate.`}
+          </p>
+          {misure.isError && <Button type="button" variant="outline" onClick={() => void misure.refetch()}>Riprova</Button>}
+        </div>
       )}
-      <BarraAzioni>
+      {!inArrivo && <BarraAzioni>
         {prossima ? (
           <Button size="lg" className="h-14 w-full" onClick={() => vaiA(prossima.id)}>
             {stati ? `Prima da fare: #${prossima.etichetta}` : `Parti dalla #${prossima.etichetta}`}
@@ -62,7 +72,7 @@ function MappaCaricata({ espId, config, strumento }: { espId: string; config: Co
             Fine giro
           </Button>
         )}
-      </BarraAzioni>
+      </BarraAzioni>}
     </>
   )
 }
@@ -78,9 +88,20 @@ export function MappaGiro() {
   useLetturaInAnticipo(espId, dati, dataRilievo)
   const { puoMisurare } = usePermessi(espId)
   const strumento = dati?.strumenti.find(s => s.id === strumentoId)
+  const navigate = useNavigate()
+  const { key } = useLocation()
 
   return (
-    <AppShell titolo={strumento?.nome ?? 'Misura'} indietro={percorsoNuovaMisura(espId)}>
+    <AppShell
+      titolo={strumento?.nome ?? 'Misura'}
+      indietro={percorsoNuovaMisura(espId)}
+      // La freccia fa come il tasto indietro del telefono; aperta da un link (nessuna voce prima) va alla scelta.
+      onUscita={(evento, destinazione) => {
+        if (destinazione !== percorsoNuovaMisura(espId) || key === 'default') return
+        evento.preventDefault()
+        void navigate(-1)
+      }}
+    >
       {!puoMisurare ? (
         <p className="text-grafite-tenue">{SOLO_LETTURA_MISURE}</p>
       ) : dati === undefined ? (

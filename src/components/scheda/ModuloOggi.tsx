@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { salvaMisura } from '@/api/misure'
@@ -28,6 +28,8 @@ export interface StatoModulo { modificato: boolean; scarta: () => void }
 /** Stato della navigazione verso una scheda: dopo "Salva e vai" il cursore va nel primo campo da compilare. */
 export interface ArrivoScheda {
   primoCampo?: boolean
+  /** La voce prima nella cronologia è la mappa del giro: la freccia ci torna senza aggiungerne un'altra. */
+  daMappa?: boolean
   /** Si è partiti dalla scheda della pianta ("Misura questa pianta"): salvando si torna lì, non alla pianta dopo. */
   daScheda?: boolean
 }
@@ -110,6 +112,7 @@ export function ModuloOggi({
 }: ModuloOggiProps) {
   const idTitolo = useId()
   const navigate = useNavigate()
+  const daMappa = (useLocation().state as ArrivoScheda | null)?.daMappa
   const queryClient = useQueryClient()
   const setMantieni = useCampoStore(s => s.setMantieni)
   const aggiornaMantenuti = useCampoStore(s => s.aggiornaMantenuti)
@@ -368,7 +371,7 @@ export function ModuloOggi({
     if (!montato.current) return
     if (azione === 'vai' && avanti) {
       // Al posto della pagina appena fatta: il gesto indietro riporta a dove si è partiti, non a ogni pianta.
-      const arrivo: ArrivoScheda = { primoCampo: true }
+      const arrivo: ArrivoScheda = { primoCampo: true, daMappa }
       navigate(avanti.percorso, { replace: true, state: arrivo })
     } else {
       onSalvata(m)

@@ -759,6 +759,8 @@ describe('ModificaMisura: uscita con modifiche non salvate', () => {
     await utente.click(screen.getByRole('link', { name: 'Home dell\'esperimento' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(posizione()).toBe('/esperimenti/E')
+    // La modifica non resta nella cronologia: il tasto indietro del telefono non la riapre.
+    expect(tipoNavigazione()).toBe('REPLACE')
   })
 
   it('la casa con valori cambiati chiede prima; "Scarta" porta alla home', async () => {

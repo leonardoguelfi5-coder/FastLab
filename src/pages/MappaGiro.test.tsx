@@ -49,14 +49,15 @@ function misura(n: number, parziale = false): Misura {
 const misure = (quante: number) => Array.from({ length: quante }, (_, i) => misura(i + 1))
 
 function Posizione() {
-  return <p data-testid="posizione">{useLocation().pathname}</p>
+  const { pathname, state } = useLocation()
+  return <p data-testid="posizione" data-stato={JSON.stringify(state)}>{pathname}</p>
 }
 
-function apri(strumentoId = strumento().id) {
+function apri(strumentoId = strumento().id, prima?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/esperimenti/E/misura/${strumentoId}`]}>
+      <MemoryRouter initialEntries={[...(prima ? [prima] : []), `/esperimenti/E/misura/${strumentoId}`]} initialIndex={prima ? 1 : 0}>
         <Routes>
           <Route path="/esperimenti/:espId/misura/:strumentoId" element={<MappaGiro />} />
           <Route path="*" element={<Posizione />} />
@@ -173,6 +174,42 @@ describe('MappaGiro', () => {
     expect(await screen.findByText(SOLO_LETTURA_MISURE)).toBeInTheDocument()
     await act(async () => { await new Promise(r => setTimeout(r, 20)) })
     expect(screen.queryByRole('group', { name: 'Piante del giro' })).not.toBeInTheDocument()
+  })
+
+  it('mentre le misure caricano non offre di partire', async () => {
+    vi.mocked(misureDelGiorno).mockImplementation(() => new Promise(() => {}))
+    apri()
+    await screen.findByRole('heading', { level: 1, name: 'SPAD' })
+    expect(screen.queryByRole('button', { name: /Parti dalla|Prima da fare|Fine giro/ })).not.toBeInTheDocument()
+  })
+
+  it('con un\'altra data non parla di oggi', async () => {
+    useCampoStore.getState().setData('E', '2026-10-27')
+    vi.mocked(misureDelGiorno).mockRejectedValue(new TypeError('Failed to fetch'))
+    apri()
+    expect(await screen.findByText('Le misure del 27/10/2026 non sono ancora arrivate.')).toBeInTheDocument()
+  })
+
+  it('dopo un errore "Riprova" rilegge le misure', async () => {
+    vi.mocked(misureDelGiorno).mockRejectedValue(new TypeError('Failed to fetch'))
+    const utente = apri()
+    const riprova = await screen.findByRole('button', { name: 'Riprova' })
+    vi.mocked(misureDelGiorno).mockResolvedValue([])
+    await utente.click(riprova)
+    expect(await griglia()).toBeInTheDocument()
+  })
+
+  it('un tocco su una pianta dice che si arriva dalla mappa', async () => {
+    const utente = apri()
+    await utente.click(await screen.findByRole('button', { name: 'Prima da fare: #1' }))
+    expect(screen.getByTestId('posizione').dataset.stato).toBe('{"daMappa":true}')
+  })
+
+  it('la freccia va dove va il tasto indietro del telefono', async () => {
+    const utente = apri(strumento().id, '/esperimenti/E/oggi')
+    await griglia()
+    await utente.click(screen.getByRole('link', { name: 'Indietro' }))
+    expect(posizione()).toBe('/esperimenti/E/oggi')
   })
 
   it('la freccia porta a /misura', async () => {
